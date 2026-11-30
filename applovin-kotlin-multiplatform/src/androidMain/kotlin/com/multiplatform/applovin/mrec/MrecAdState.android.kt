@@ -79,6 +79,7 @@ actual fun rememberMrecAd(
     onAdLoaded: () -> Unit,
     onAdLoadFailed: (error: String) -> Unit,
     onImpressionRevenuePaid: ((MaxImpressionRevenue) -> Unit)?,
+    autoRefresh: Boolean,
 ): MrecAdState {
     val currentImpressionRevenue = rememberUpdatedState(onImpressionRevenuePaid)
     val scope = rememberCoroutineScope()
@@ -148,6 +149,10 @@ actual fun rememberMrecAd(
             )
         }
         adView.placement = adPlacement
+        if (!autoRefresh) {
+            adView.setExtraParameter("allow_pause_auto_refresh_immediately", "true")
+            adView.stopAutoRefresh()
+        }
         if (autoLoad) {
             scope.loadAdAfterWebViewWarmup(appContext, adView)
         }

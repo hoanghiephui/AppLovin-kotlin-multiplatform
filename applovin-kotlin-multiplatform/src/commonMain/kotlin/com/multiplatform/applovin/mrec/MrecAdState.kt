@@ -57,6 +57,7 @@ expect class MrecAdState {
  * @param onAdLoaded Invoked on the main thread when the ad creative is ready.
  * @param onAdLoadFailed Invoked on the main thread when the ad fails to load;
  *   receives an error description string.
+ * @param autoRefresh Whether MAX may automatically load another creative.
  * @param onImpressionRevenuePaid Receives MAX impression revenue and attribution.
  */
 @Composable
@@ -68,4 +69,5 @@ expect fun rememberMrecAd(
     onAdLoaded: () -> Unit = {},
     onAdLoadFailed: (error: String) -> Unit = {},
     onImpressionRevenuePaid: ((MaxImpressionRevenue) -> Unit)? = null,
+    autoRefresh: Boolean = true,
 ): MrecAdState

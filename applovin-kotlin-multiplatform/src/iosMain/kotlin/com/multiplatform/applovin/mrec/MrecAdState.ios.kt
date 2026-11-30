@@ -88,6 +88,7 @@ actual fun rememberMrecAd(
     onAdLoaded: () -> Unit,
     onAdLoadFailed: (error: String) -> Unit,
     onImpressionRevenuePaid: ((MaxImpressionRevenue) -> Unit)?,
+    autoRefresh: Boolean,
 ): MrecAdState {
     val currentImpressionRevenue = rememberUpdatedState(onImpressionRevenuePaid)
     val isAdReady = remember { mutableStateOf(false) }
@@ -177,6 +178,10 @@ actual fun rememberMrecAd(
         adView.setDelegate(delegate)
         adView.setRevenueDelegate(delegate)
         adView.setPlacement(adPlacement)
+        if (!autoRefresh) {
+            adView.setExtraParameterForKey("allow_pause_auto_refresh_immediately", "true")
+            adView.stopAutoRefresh()
+        }
         if (autoLoad) adView.loadAd()
 
         onDispose {
