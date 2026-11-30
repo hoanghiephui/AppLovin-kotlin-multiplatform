@@ -9,6 +9,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -91,8 +92,10 @@ actual fun rememberMrecAd(
     onImpressionRevenuePaid: ((MaxImpressionRevenue) -> Unit)?,
     autoRefresh: Boolean,
     horizontalPadding: Dp,
+    isActive: Boolean,
 ): MrecAdState {
     val currentImpressionRevenue = rememberUpdatedState(onImpressionRevenuePaid)
+    val loadAllowed = rememberUpdatedState(isActive)
     val scope = rememberCoroutineScope()
     val windowWidthPx = LocalWindowInfo.current.containerSize.width
     val windowWidth = with(LocalDensity.current) { windowWidthPx.toDp().value.toDouble() }
@@ -134,6 +137,7 @@ actual fun rememberMrecAd(
     val isAdReady = remember(adView) { mutableStateOf(false) }
     val hasFailed = remember(adView) { mutableStateOf(false) }
     val retryState = remember(adView) { AdRetryState() }
+    val hasLoadStarted = remember(adView) { mutableStateOf(false) }
 
     // Compose holds a strong reference to the delegate for the composable's lifetime,
     // preventing Kotlin/Native GC from collecting it before callbacks fire.
@@ -151,13 +155,23 @@ actual fun rememberMrecAd(
                 hasFailed.value = false
                 onAdLoaded()
             },
-            onAdLoadFailed = { error ->
+            onAdLoadFailed = onFailure@ { error ->
+                if (!loadAllowed.value) {
+                    retryState.reset()
+                    if (!isAdReady.value) hasLoadStarted.value = false
+                    return@onFailure
+                }
                 if (retryState.canRetry) {
                     // Exponential back-off: retry 1 → 2s, retry 2 → 4s, retry 3 → 8s.
                     val delayMs = retryState.incrementAndGetDelayMs()
                     retryState.setJob(scope.launch {
                         delay(delayMs.milliseconds)
-                        adView.loadAd()
+                        if (loadAllowed.value) {
+                            adView.loadAd()
+                        } else {
+                            retryState.reset()
+                            hasLoadStarted.value = false
+                        }
                     })
                 } else {
                     // All retries exhausted — surface the failure to the caller.
@@ -169,28 +183,46 @@ actual fun rememberMrecAd(
         )
     }
 
-    // Fire the first load only when autoLoad is requested. When autoLoad = false the
-    // caller is responsible for invoking startLoad() at the right time.
-    // A hasLoadStarted flag prevents startLoad() from firing a second time.
-    val hasLoadStarted = remember(adView) { mutableStateOf(autoLoad) }
+    fun startLoad() {
+        if (!loadAllowed.value || hasLoadStarted.value) return
+        hasLoadStarted.value = true
+        hasFailed.value = false
+        adView.loadAd()
+    }
+
+    val refreshPaused = remember(adView) { mutableStateOf(false) }
     DisposableEffect(adView) {
         adView.setDelegate(delegate)
         adView.setRevenueDelegate(delegate)
         adView.setPlacement(adPlacement)
-        if (!autoRefresh) {
-            adView.setExtraParameterForKey("allow_pause_auto_refresh_immediately", "true")
-            adView.stopAutoRefresh()
+        if (!autoRefresh || !isActive) {
+            adView.pauseRefresh()
+            refreshPaused.value = true
         }
-        if (autoLoad) adView.loadAd()
 
         onDispose {
-            adView.setExtraParameterForKey("allow_pause_auto_refresh_immediately", "true")
-            adView.stopAutoRefresh()
+            adView.pauseRefresh()
             retryState.reset()
             adView.setRevenueDelegate(null)
             adView.setDelegate(null)  // nullify delegate — any in-flight auto-refresh callbacks become no-ops
             adView.removeFromSuperview()
         }
+    }
+
+    LaunchedEffect(adView, isActive, autoRefresh, autoLoad) {
+        val shouldPause = !autoRefresh || !isActive
+        if (refreshPaused.value != shouldPause) {
+            if (shouldPause) adView.pauseRefresh() else adView.startAutoRefresh()
+            refreshPaused.value = shouldPause
+            Logger.withTag("MaxMrecDelivery").d {
+                "auto_refresh placement=$adPlacement paused=$shouldPause ready=${isAdReady.value}"
+            }
+        }
+        if (!isActive && (hasFailed.value || retryState.job?.isActive == true)) {
+            retryState.reset()
+            if (!isAdReady.value) hasLoadStarted.value = false
+        }
+        if (autoLoad) startLoad()
     }
 
     return remember(adView) {
@@ -200,21 +232,22 @@ actual fun rememberMrecAd(
             hasFailedState = hasFailed,
             isTablet = isTablet,
             onRefresh = {
-                retryState.reset()
-                isAdReady.value = false
-                hasFailed.value = false
-                hasLoadStarted.value = true
-                adView.loadAd()
-            },
-            onStartLoad = {
-                // Guard: only start once; subsequent calls are no-ops.
-                if (!hasLoadStarted.value) {
+                if (loadAllowed.value) {
+                    retryState.reset()
+                    isAdReady.value = false
+                    hasFailed.value = false
                     hasLoadStarted.value = true
                     adView.loadAd()
                 }
-            }
+            },
+            onStartLoad = ::startLoad,
         )
     }
+}
+
+private fun MAAdView.pauseRefresh() {
+    setExtraParameterForKey("allow_pause_auto_refresh_immediately", "true")
+    stopAutoRefresh()
 }
 
 // ---------------------------------------------------------------------------

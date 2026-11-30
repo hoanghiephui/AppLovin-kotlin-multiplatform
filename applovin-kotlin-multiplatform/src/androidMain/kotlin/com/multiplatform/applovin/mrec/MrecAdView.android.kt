@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import co.touchlab.kermit.Logger
 
 /**
  * Android actual for [MrecAdView].
@@ -39,6 +40,9 @@ actual fun MrecAdView(
     AndroidView(
         factory = { ctx ->
             FrameLayout(ctx).also { container ->
+                Logger.withTag("MaxMrecDelivery").d {
+                    "attach placement=${adView.placement} view=${System.identityHashCode(adView)}"
+                }
                 // Move adView from any previous parent into this fresh container.
                 (adView.parent as? ViewGroup)?.removeView(adView)
                 container.addView(

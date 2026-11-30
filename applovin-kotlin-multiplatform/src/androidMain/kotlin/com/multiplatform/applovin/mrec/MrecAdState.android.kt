@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.Dp
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -86,8 +87,10 @@ actual fun rememberMrecAd(
     onImpressionRevenuePaid: ((MaxImpressionRevenue) -> Unit)?,
     autoRefresh: Boolean,
     horizontalPadding: Dp,
+    isActive: Boolean,
 ): MrecAdState {
     val currentImpressionRevenue = rememberUpdatedState(onImpressionRevenuePaid)
+    val loadAllowed = rememberUpdatedState(isActive)
     val scope = rememberCoroutineScope()
     val appContext = LocalContext.current.applicationContext
 
@@ -109,6 +112,7 @@ actual fun rememberMrecAd(
     val isAdReady = remember(adUnitId, adPlacement, adFormat, widthPx, heightPx) { mutableStateOf(false) }
     val hasFailed = remember(adUnitId, adPlacement, adFormat, widthPx, heightPx) { mutableStateOf(false) }
     val retryState = remember(adUnitId, adPlacement, adFormat, widthPx, heightPx) { AdRetryState() }
+    val hasLoadStarted = remember(adUnitId, adPlacement, adFormat, widthPx, heightPx) { mutableStateOf(false) }
     val adView = remember(adUnitId, adPlacement, adFormat, widthPx, heightPx) {
         val config = MaxAdViewConfiguration.builder()
             .setAdaptiveType(MaxAdViewConfiguration.AdaptiveType.INLINE)
@@ -125,11 +129,21 @@ actual fun rememberMrecAd(
                 }
 
                 override fun onAdLoadFailed(adUnitId: String, error: MaxError) {
+                    if (!loadAllowed.value) {
+                        retryState.reset()
+                        if (!isAdReady.value) hasLoadStarted.value = false
+                        return
+                    }
                     if (retryState.canRetry) {
                         val delayMs = retryState.incrementAndGetDelayMs()
                         retryState.setJob(scope.launch {
                             delay(delayMs.milliseconds)
-                            loadSizedAd(widthPx, heightPx)
+                            if (loadAllowed.value) {
+                                loadSizedAd(widthPx, heightPx)
+                            } else {
+                                retryState.reset()
+                                hasLoadStarted.value = false
+                            }
                         })
                     } else {
                         hasFailed.value = true
@@ -149,7 +163,24 @@ actual fun rememberMrecAd(
         }
     }
 
-    val hasLoadStarted = remember(adView) { mutableStateOf(autoLoad) }
+    fun requestAd() {
+        scope.loadAdAfterWebViewWarmup(appContext) {
+            if (loadAllowed.value) {
+                adView.loadSizedAd(widthPx, heightPx)
+            } else {
+                hasLoadStarted.value = false
+            }
+        }
+    }
+
+    fun startLoad() {
+        if (!loadAllowed.value || hasLoadStarted.value) return
+        hasLoadStarted.value = true
+        hasFailed.value = false
+        requestAd()
+    }
+
+    val refreshPaused = remember(adView) { mutableStateOf(false) }
     DisposableEffect(adView) {
         adView.setRevenueListener { ad ->
             currentImpressionRevenue.value?.invoke(
@@ -157,20 +188,33 @@ actual fun rememberMrecAd(
             )
         }
         adView.placement = adPlacement
-        if (!autoRefresh) {
-            adView.setExtraParameter("allow_pause_auto_refresh_immediately", "true")
-            adView.stopAutoRefresh()
-        }
-        if (autoLoad) {
-            scope.loadAdAfterWebViewWarmup(appContext) { adView.loadSizedAd(widthPx, heightPx) }
+        if (!autoRefresh || !isActive) {
+            adView.pauseRefresh()
+            refreshPaused.value = true
         }
         onDispose {
             adView.setRevenueListener(null)
-            adView.setExtraParameter("allow_pause_auto_refresh_immediately", "true")
-            adView.stopAutoRefresh()
+            adView.pauseRefresh()
             retryState.reset()
+            Logger.withTag("MaxMrecDelivery").d { "destroy placement=$adPlacement" }
             adView.destroy()
         }
+    }
+
+    LaunchedEffect(adView, isActive, autoRefresh, autoLoad) {
+        val shouldPause = !autoRefresh || !isActive
+        if (refreshPaused.value != shouldPause) {
+            if (shouldPause) adView.pauseRefresh() else adView.startAutoRefresh()
+            refreshPaused.value = shouldPause
+            Logger.withTag("MaxMrecDelivery").d {
+                "auto_refresh placement=$adPlacement paused=$shouldPause ready=${isAdReady.value}"
+            }
+        }
+        if (!isActive && (hasFailed.value || retryState.job?.isActive == true)) {
+            retryState.reset()
+            if (!isAdReady.value) hasLoadStarted.value = false
+        }
+        if (autoLoad) startLoad()
     }
 
     return remember(adView) {
@@ -180,20 +224,22 @@ actual fun rememberMrecAd(
             hasFailedState = hasFailed,
             isTablet = isTablet,
             onRefresh = {
-                retryState.reset()
-                isAdReady.value = false
-                hasFailed.value = false
-                hasLoadStarted.value = true
-                scope.loadAdAfterWebViewWarmup(appContext) { adView.loadSizedAd(widthPx, heightPx) }
-            },
-            onStartLoad = {
-                if (!hasLoadStarted.value) {
+                if (loadAllowed.value) {
+                    retryState.reset()
+                    isAdReady.value = false
+                    hasFailed.value = false
                     hasLoadStarted.value = true
-                    scope.loadAdAfterWebViewWarmup(appContext) { adView.loadSizedAd(widthPx, heightPx) }
+                    requestAd()
                 }
-            }
+            },
+            onStartLoad = ::startLoad,
         )
     }
+}
+
+private fun MaxAdView.pauseRefresh() {
+    setExtraParameter("allow_pause_auto_refresh_immediately", "true")
+    stopAutoRefresh()
 }
 
 private fun CoroutineScope.loadAdAfterWebViewWarmup(

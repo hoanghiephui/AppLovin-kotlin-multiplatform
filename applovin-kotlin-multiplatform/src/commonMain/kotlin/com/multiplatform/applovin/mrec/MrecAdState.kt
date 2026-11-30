@@ -73,4 +73,5 @@ expect fun rememberMrecAd(
     onImpressionRevenuePaid: ((MaxImpressionRevenue) -> Unit)? = null,
     autoRefresh: Boolean = true,
     horizontalPadding: Dp = 0.dp,
+    isActive: Boolean = true,
 ): MrecAdState
