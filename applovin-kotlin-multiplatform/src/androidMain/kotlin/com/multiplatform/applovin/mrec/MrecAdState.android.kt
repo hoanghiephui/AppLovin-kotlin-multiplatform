@@ -5,6 +5,7 @@ import android.content.Context
 import android.view.View.MeasureSpec
 import android.webkit.WebSettings
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.Dp
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.MutableState
@@ -29,6 +30,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.ceil
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -83,6 +85,7 @@ actual fun rememberMrecAd(
     onAdLoadFailed: (error: String) -> Unit,
     onImpressionRevenuePaid: ((MaxImpressionRevenue) -> Unit)?,
     autoRefresh: Boolean,
+    horizontalPadding: Dp,
 ): MrecAdState {
     val currentImpressionRevenue = rememberUpdatedState(onImpressionRevenuePaid)
     val scope = rememberCoroutineScope()
@@ -94,12 +97,12 @@ actual fun rememberMrecAd(
 
     val density = LocalDensity.current
     val containerSize = LocalWindowInfo.current.containerSize
-    val screenWidthDp = with(density) { containerSize.width.toDp().value.toInt() }
-    // Ensure width is at least 300dp for MREC to avoid "smaller than required adaptive size" errors.
-    val widthDp = maxOf(300, screenWidthDp)
+    val widthPx = with(density) {
+        maxOf(300.dp.roundToPx(), containerSize.width - 2 * horizontalPadding.roundToPx())
+    }
+    // MAX rounds the native view width up when it converts pixels to dp.
+    val widthDp = with(density) { ceil(widthPx.toDp().value).toInt() }
     val heightDp = if (isTablet) 90 else 250
-    // MAX rounds the measured width up to dp. Avoid rounding past the requested width.
-    val widthPx = with(density) { widthDp.dp.toPx().toInt() }
     val heightPx = with(density) { heightDp.dp.roundToPx() }
     val adFormat = if (isTablet) MaxAdFormat.LEADER else MaxAdFormat.MREC
 

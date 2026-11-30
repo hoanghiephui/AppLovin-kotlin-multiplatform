@@ -2,6 +2,8 @@ package com.multiplatform.applovin.mrec
 
 import com.multiplatform.applovin.utils.MaxImpressionRevenue
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 
@@ -70,4 +72,5 @@ expect fun rememberMrecAd(
     onAdLoadFailed: (error: String) -> Unit = {},
     onImpressionRevenuePaid: ((MaxImpressionRevenue) -> Unit)? = null,
     autoRefresh: Boolean = true,
+    horizontalPadding: Dp = 0.dp,
 ): MrecAdState

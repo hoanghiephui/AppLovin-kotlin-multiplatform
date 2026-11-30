@@ -4,6 +4,9 @@ package com.multiplatform.applovin.mrec
 
 import com.multiplatform.applovin.utils.MaxImpressionRevenue
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.Dp
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.MutableState
@@ -22,12 +25,10 @@ import swiftPMImport.twix.watch.applovin.kotlin.multiplatform.MAAdViewConfigurat
 import swiftPMImport.twix.watch.applovin.kotlin.multiplatform.MAError
 import com.multiplatform.applovin.utils.AdRetryState
 import kotlinx.cinterop.ExperimentalForeignApi
-import kotlinx.cinterop.useContents
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import platform.CoreGraphics.CGRectMake
 import platform.UIKit.UIColor
-import platform.UIKit.UIScreen
 import platform.darwin.NSObject
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -89,29 +90,23 @@ actual fun rememberMrecAd(
     onAdLoadFailed: (error: String) -> Unit,
     onImpressionRevenuePaid: ((MaxImpressionRevenue) -> Unit)?,
     autoRefresh: Boolean,
+    horizontalPadding: Dp,
 ): MrecAdState {
     val currentImpressionRevenue = rememberUpdatedState(onImpressionRevenuePaid)
-    val isAdReady = remember { mutableStateOf(false) }
-    val hasFailed = remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    // Non-observable retry holder — does not trigger recomposition on mutation.
-    val retryState = remember { AdRetryState() }
-
-    // Build Inline Adaptive MREC config before creating the view.
-    // Set a custom width, in points, for the inline adaptive MREC. Otherwise, stretch to screen width.
-    val screenWidth = UIScreen.mainScreen.bounds.useContents { size.width }
-    // Ensure width is at least 300 points for MREC to avoid "smaller than required adaptive size" errors.
-    val adaptiveWidth = maxOf(300.0, screenWidth)
+    val windowWidthPx = LocalWindowInfo.current.containerSize.width
+    val windowWidth = with(LocalDensity.current) { windowWidthPx.toDp().value.toDouble() }
+    val adaptiveWidth = maxOf(300.0, windowWidth - 2.0 * horizontalPadding.value)
 
     // Set a maximum height, in points, for the inline adaptive MREC. Otherwise, use standard MREC height of 250 points.
-    val height = 300.0
+    val height = 250.0
 
     // Create the MAAdView once; it lives for the lifetime of the calling composable.
-    val adView = remember(adUnitId, adPlacement) {
+    val adView = remember(adUnitId, adPlacement, isTablet, adaptiveWidth) {
         // Tablets use LEADER format (full-width × 90 pt); phones use MREC (300 × 250 pt).
         // Setting an explicit frame ensures ALViewabilityTimer sees a non-zero area even
         // before the view is embedded in the Compose UIKit hierarchy.
-        Logger.d { "Creating MAAdView for placement '$adPlacement' with format ${if (isTablet) "LEADER" else "MREC"} at width $screenWidth" }
+        Logger.d { "Creating MAAdView for placement '$adPlacement' with format ${if (isTablet) "LEADER" else "MREC"} at width $adaptiveWidth" }
         if (isTablet) {
             MAAdView(adUnitId, MAAdFormat.leader()).apply {
                 setFrame(CGRectMake(0.0, 0.0, adaptiveWidth, 90.0))
@@ -135,6 +130,10 @@ actual fun rememberMrecAd(
             }
         }
     }
+
+    val isAdReady = remember(adView) { mutableStateOf(false) }
+    val hasFailed = remember(adView) { mutableStateOf(false) }
+    val retryState = remember(adView) { AdRetryState() }
 
     // Compose holds a strong reference to the delegate for the composable's lifetime,
     // preventing Kotlin/Native GC from collecting it before callbacks fire.
@@ -173,8 +172,8 @@ actual fun rememberMrecAd(
     // Fire the first load only when autoLoad is requested. When autoLoad = false the
     // caller is responsible for invoking startLoad() at the right time.
     // A hasLoadStarted flag prevents startLoad() from firing a second time.
-    val hasLoadStarted = remember { mutableStateOf(autoLoad) }
-    DisposableEffect(adUnitId, adPlacement) {
+    val hasLoadStarted = remember(adView) { mutableStateOf(autoLoad) }
+    DisposableEffect(adView) {
         adView.setDelegate(delegate)
         adView.setRevenueDelegate(delegate)
         adView.setPlacement(adPlacement)
@@ -194,7 +193,7 @@ actual fun rememberMrecAd(
         }
     }
 
-    return remember(adUnitId, adPlacement) {
+    return remember(adView) {
         MrecAdState(
             nativeAdView = adView,
             isAdReadyState = isAdReady,
