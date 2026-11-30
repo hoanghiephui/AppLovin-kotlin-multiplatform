@@ -7,8 +7,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import co.touchlab.kermit.Logger
 
 /**
  * Android actual for [MrecAdView].
@@ -34,11 +36,13 @@ actual fun MrecAdView(
 ) {
     val adView = adState.nativeAdView
     val minWidthDp = 300.dp
-    val adHeightDp = if (adState.isTablet) 90.dp else 250.dp
 
     AndroidView(
         factory = { ctx ->
             FrameLayout(ctx).also { container ->
+                Logger.withTag("MaxMrecDelivery").d {
+                    "attach placement=${adView.placement} view=${System.identityHashCode(adView)}"
+                }
                 // Move adView from any previous parent into this fresh container.
                 (adView.parent as? ViewGroup)?.removeView(adView)
                 container.addView(
@@ -86,8 +90,12 @@ actual fun MrecAdView(
         modifier = modifier
             .fillMaxWidth()
             .widthIn(min = minWidthDp)
-            // LazyColumn measures items with unbounded height. Bound the native view to its ad format.
-            .height(adHeightDp),
+            .height(adState.displayHeight)
+            .onSizeChanged { size ->
+                Logger.withTag("MaxMrecDelivery").d {
+                    "layout placement=${adView.placement} size_px=${size.width}x${size.height}"
+                }
+            },
     )
 }
 

@@ -1,5 +1,6 @@
 package com.multiplatform.applovin.native
 
+import com.multiplatform.applovin.utils.MaxImpressionRevenue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 
@@ -84,8 +85,8 @@ expect class NativeAdState {
  * @param onAdLoadFailed Invoked on the main thread when the ad fails to load after all
  *   retry attempts; receives an error description string.
  * @param onAdClicked Invoked on the main thread when the user taps the ad.
- * @param onAdRevenuePaid Invoked on the main thread each time an impression is tracked;
- *   use this to forward impression-level revenue data to your analytics SDK.
+ * @param onAdRevenuePaid Called when MAX reports impression revenue.
+ * @param onImpressionRevenuePaid Receives MAX impression revenue and attribution.
  * @param onAdRetrying Invoked before each retry attempt with the 1-based attempt number
  *   and the back-off delay in milliseconds. Useful for debug logging to confirm retries
  *   are firing (e.g. attempt 1 → 2 000 ms, attempt 2 → 4 000 ms, attempt 3 → 8 000 ms).
@@ -108,6 +109,7 @@ expect fun rememberNativeAd(
     onAdClicked: () -> Unit = {},
     onAdRevenuePaid: () -> Unit = {},
     onAdRetrying: (attempt: Int, delayMs: Long) -> Unit = { _, _ -> },
+    onImpressionRevenuePaid: ((MaxImpressionRevenue) -> Unit)? = null,
 ): NativeAdState
 
 /**

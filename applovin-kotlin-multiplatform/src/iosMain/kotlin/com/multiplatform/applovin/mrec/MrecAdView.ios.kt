@@ -28,8 +28,6 @@ actual fun MrecAdView(
     adState: MrecAdState,
     modifier: Modifier,
 ) {
-    val isTablet = adState.isTablet
-    val adHeightDp = if (isTablet) 90.dp else 250.dp
     val minWidthDp = 300.dp
 
     UIKitView(
@@ -39,6 +37,6 @@ actual fun MrecAdView(
         modifier = modifier
             .fillMaxWidth()
             .widthIn(min = minWidthDp)
-            .height(adHeightDp)
+            .height(adState.displayHeight)
     )
 }

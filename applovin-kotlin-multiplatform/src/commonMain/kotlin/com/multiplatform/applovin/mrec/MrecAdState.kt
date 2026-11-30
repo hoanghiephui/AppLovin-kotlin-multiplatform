@@ -1,6 +1,9 @@
 package com.multiplatform.applovin.mrec
 
+import com.multiplatform.applovin.utils.MaxImpressionRevenue
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 
@@ -56,6 +59,10 @@ expect class MrecAdState {
  * @param onAdLoaded Invoked on the main thread when the ad creative is ready.
  * @param onAdLoadFailed Invoked on the main thread when the ad fails to load;
  *   receives an error description string.
+ * @param autoRefresh Whether MAX may automatically load another creative.
+ * @param onImpressionRevenuePaid Receives MAX impression revenue and attribution.
+ * @param slotWidthPx Measured width of the host after padding, in Compose pixels. If omitted,
+ *   the adaptive request uses the window width minus [horizontalPadding] on each side.
  */
 @Composable
 expect fun rememberMrecAd(
@@ -65,4 +72,9 @@ expect fun rememberMrecAd(
     autoLoad: Boolean = true,
     onAdLoaded: () -> Unit = {},
     onAdLoadFailed: (error: String) -> Unit = {},
+    onImpressionRevenuePaid: ((MaxImpressionRevenue) -> Unit)? = null,
+    autoRefresh: Boolean = true,
+    horizontalPadding: Dp = 0.dp,
+    isActive: Boolean = true,
+    slotWidthPx: Int? = null,
 ): MrecAdState

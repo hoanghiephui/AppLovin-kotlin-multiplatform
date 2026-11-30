@@ -2,6 +2,7 @@
 
 package com.multiplatform.applovin.native
 
+import com.multiplatform.applovin.utils.MaxImpressionRevenue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
@@ -9,6 +10,7 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import com.multiplatform.applovin.utils.AdRetryState
 import kotlinx.cinterop.ExperimentalForeignApi
@@ -24,6 +26,7 @@ import platform.UIKit.UIImageView
 import platform.UIKit.UILabel
 import platform.UIKit.UIView
 import platform.darwin.NSObject
+import swiftPMImport.twix.watch.applovin.kotlin.multiplatform.MAAdRevenueDelegateProtocol
 import swiftPMImport.twix.watch.applovin.kotlin.multiplatform.MAAd
 import swiftPMImport.twix.watch.applovin.kotlin.multiplatform.MAError
 import swiftPMImport.twix.watch.applovin.kotlin.multiplatform.MANativeAdDelegateProtocol
@@ -434,7 +437,10 @@ actual fun rememberNativeAd(
     onAdClicked: () -> Unit,
     onAdRevenuePaid: () -> Unit,
     onAdRetrying: (attempt: Int, delayMs: Long) -> Unit,
+    onImpressionRevenuePaid: ((MaxImpressionRevenue) -> Unit)?,
 ): NativeAdState {
+    val currentImpressionRevenue = rememberUpdatedState(onImpressionRevenuePaid)
+    val currentRevenuePaid = rememberUpdatedState(onAdRevenuePaid)
     val isAdReady = remember { mutableStateOf(false) }
     // Observable flag set when all retry attempts are exhausted so the sequential
     // load chain in rememberNativeAdPlacer can advance to the next slot.
@@ -491,6 +497,12 @@ actual fun rememberNativeAd(
     // MANativeAdLoader.nativeAdDelegate is an ObjC `weak` property and does NOT retain.
     val delegate = remember(loader, adPlacement) {
         NativeAdDelegate(
+            onRevenue = { ad ->
+                currentRevenuePaid.value()
+                currentImpressionRevenue.value?.invoke(
+                    MaxImpressionRevenue(ad.placement, ad.networkName, ad.revenue, ad.revenuePrecision),
+                )
+            },
             onAdLoaded = { ad: MAAd ->
                 // Destroy the previous MAAd before storing the new one to prevent memory leaks.
                 loadedAdHolder.ad?.let { loader.destroyAd(it) }
@@ -525,10 +537,12 @@ actual fun rememberNativeAd(
     val hasLoadStarted = remember { mutableStateOf(autoLoad) }
     DisposableEffect(adUnitId, adPlacement) {
         loader.setNativeAdDelegate(delegate)
+        loader.setRevenueDelegate(delegate)
         if (autoLoad) loader.loadAdIntoAdView(nativeAdView)
         onDispose {
             retryState.reset()
             loadedAdHolder.ad?.let { loader.destroyAd(it) }
+            loader.setRevenueDelegate(null)
             loader.setNativeAdDelegate(null)
         }
     }
@@ -566,10 +580,15 @@ actual fun rememberNativeAd(
  * is a `weak` ObjC property).
  */
 private class NativeAdDelegate(
+    private val onRevenue: (MAAd) -> Unit,
     private val onAdLoaded: (MAAd) -> Unit,
     private val onAdLoadFailed: (String) -> Unit,
     private val onAdClicked: () -> Unit,
-) : NSObject(), MANativeAdDelegateProtocol {
+) : NSObject(), MANativeAdDelegateProtocol, MAAdRevenueDelegateProtocol {
+
+    override fun didPayRevenueForAd(ad: MAAd) {
+        onRevenue(ad)
+    }
 
     override fun didLoadNativeAd(
         nativeAdView: MANativeAdView?,
