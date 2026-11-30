@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -53,6 +54,9 @@ actual class MrecAdState(
     private val onStartLoad: () -> Unit,
 ) {
     actual val isAdReady: Boolean get() = loadedAd.value != null
+
+    internal val displayHeight: Dp
+        get() = if (isTablet) 90.dp else mrecCreativeHeight(loadedAd.value?.size?.useContents { height })
 
     /** `true` when all retry attempts are exhausted and no ad could be loaded. */
     actual val hasFailed: Boolean get() = hasFailedState.value
@@ -109,7 +113,7 @@ actual fun rememberMrecAd(
     }
 
     // Set a maximum height, in points, for the inline adaptive MREC. Otherwise, use standard MREC height of 250 points.
-    val height = 250.0
+    val height = DEFAULT_MREC_HEIGHT_DP.toDouble()
 
     // Create the MAAdView once; it lives for the lifetime of the calling composable.
     val adView = remember(adUnitId, adPlacement, isTablet, adaptiveWidth) {

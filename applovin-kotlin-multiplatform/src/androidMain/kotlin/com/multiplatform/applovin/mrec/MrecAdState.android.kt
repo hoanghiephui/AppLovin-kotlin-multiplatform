@@ -54,6 +54,9 @@ actual class MrecAdState(
 ) {
     actual val isAdReady: Boolean get() = loadedAd.value != null
 
+    internal val displayHeight: Dp
+        get() = if (isTablet) 90.dp else mrecCreativeHeight(loadedAd.value?.size?.height?.toDouble())
+
     /** `true` when all retry attempts are exhausted and no ad could be loaded. */
     actual val hasFailed: Boolean get() = hasFailedState.value
 
@@ -111,7 +114,7 @@ actual fun rememberMrecAd(
         // MAX validates against its own rounded conversion of the native view width.
         AppLovinSdkUtils.pxToDp(appContext, widthPx)
     }
-    val heightDp = if (isTablet) 90 else 250
+    val heightDp = if (isTablet) 90 else DEFAULT_MREC_HEIGHT_DP
     val heightPx = with(density) { heightDp.dp.roundToPx() }
     val adFormat = if (isTablet) MaxAdFormat.LEADER else MaxAdFormat.MREC
 
@@ -129,7 +132,7 @@ actual fun rememberMrecAd(
             setListener(object : MaxAdViewAdListener {
                 override fun onAdLoaded(ad: MaxAd) {
                     deliveryLog.d {
-                        "loaded placement=$adPlacement load_ms=${ad.requestLatencyMillis}" +
+                        "loaded placement=$adPlacement format=$adFormat load_ms=${ad.requestLatencyMillis}" +
                             " adaptive_width_dp=$widthDp max_height_dp=$heightDp" +
                             " creative_dp=${ad.size.width}x${ad.size.height}"
                     }
