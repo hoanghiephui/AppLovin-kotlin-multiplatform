@@ -98,7 +98,8 @@ actual fun rememberMrecAd(
     // Ensure width is at least 300dp for MREC to avoid "smaller than required adaptive size" errors.
     val widthDp = maxOf(300, screenWidthDp)
     val heightDp = if (isTablet) 90 else 250
-    val widthPx = with(density) { widthDp.dp.roundToPx() }
+    // MAX rounds the measured width up to dp. Avoid rounding past the requested width.
+    val widthPx = with(density) { widthDp.dp.toPx().toInt() }
     val heightPx = with(density) { heightDp.dp.roundToPx() }
     val adFormat = if (isTablet) MaxAdFormat.LEADER else MaxAdFormat.MREC
 
