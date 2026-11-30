@@ -105,12 +105,6 @@ actual fun rememberMrecAd(
     // Set a maximum height, in points, for the inline adaptive MREC. Otherwise, use standard MREC height of 250 points.
     val height = 300.0
 
-    val config = MAAdViewConfiguration.configurationWithBuilderBlock { builder ->
-        builder?.setAdaptiveType(MAAdViewAdaptiveType.MAAdViewAdaptiveTypeInline)
-        builder?.setAdaptiveWidth(adaptiveWidth)
-        builder?.setInlineMaximumHeight(height)
-    }
-
     // Create the MAAdView once; it lives for the lifetime of the calling composable.
     val adView = remember(adUnitId, adPlacement) {
         // Tablets use LEADER format (full-width × 90 pt); phones use MREC (300 × 250 pt).
@@ -123,6 +117,11 @@ actual fun rememberMrecAd(
                 backgroundColor = UIColor.clearColor
             }
         } else {
+            val config = MAAdViewConfiguration.configurationWithBuilderBlock { builder ->
+                builder?.setAdaptiveType(MAAdViewAdaptiveType.MAAdViewAdaptiveTypeInline)
+                builder?.setAdaptiveWidth(adaptiveWidth)
+                builder?.setInlineMaximumHeight(height)
+            }
             MAAdView(adUnitId, MAAdFormat.mrec(), config).apply {
                 setFrame(
                     CGRectMake(

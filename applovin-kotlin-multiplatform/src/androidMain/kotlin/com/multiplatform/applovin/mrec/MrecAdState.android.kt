@@ -95,17 +95,17 @@ actual fun rememberMrecAd(
     val screenWidthDp = with(density) { containerSize.width.toDp().value.toInt() }
     // Ensure width is at least 300dp for MREC to avoid "smaller than required adaptive size" errors.
     val widthDp = maxOf(300, screenWidthDp)
-    val config = MaxAdViewConfiguration.builder()
-        .setAdaptiveType(MaxAdViewConfiguration.AdaptiveType.INLINE)
-        .setAdaptiveWidth(widthDp)
-        .setInlineMaximumHeight(300)
-        .build()
     val adFormat = if (isTablet) MaxAdFormat.LEADER else MaxAdFormat.MREC
 
     val isAdReady = remember(adUnitId, adPlacement, adFormat, widthDp) { mutableStateOf(false) }
     val hasFailed = remember(adUnitId, adPlacement, adFormat, widthDp) { mutableStateOf(false) }
     val retryState = remember(adUnitId, adPlacement, adFormat, widthDp) { AdRetryState() }
     val adView = remember(adUnitId, adPlacement, adFormat, widthDp) {
+        val config = MaxAdViewConfiguration.builder()
+            .setAdaptiveType(MaxAdViewConfiguration.AdaptiveType.INLINE)
+            .setAdaptiveWidth(widthDp)
+            .setInlineMaximumHeight(300)
+            .build()
         MaxAdView(adUnitId, adFormat, config).apply {
             setListener(object : MaxAdViewAdListener {
                 override fun onAdLoaded(ad: MaxAd) {
