@@ -1,5 +1,6 @@
 package com.multiplatform.applovin.mrec
 
+import com.multiplatform.applovin.utils.MaxImpressionRevenue
 import android.content.Context
 import android.webkit.WebSettings
 import androidx.compose.runtime.Composable
@@ -8,6 +9,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -76,13 +78,11 @@ actual fun rememberMrecAd(
     autoLoad: Boolean,
     onAdLoaded: () -> Unit,
     onAdLoadFailed: (error: String) -> Unit,
+    onImpressionRevenuePaid: ((MaxImpressionRevenue) -> Unit)?,
 ): MrecAdState {
-    val isAdReady = remember { mutableStateOf(false) }
-    val hasFailed = remember { mutableStateOf(false) }
+    val currentImpressionRevenue = rememberUpdatedState(onImpressionRevenuePaid)
     val scope = rememberCoroutineScope()
     val appContext = LocalContext.current.applicationContext
-    // Non-observable retry holder — does not trigger recomposition on mutation.
-    val retryState = remember { AdRetryState() }
 
     // ... (rest of the code same as before, updated to use hasFailed)
     // Create the MaxAdView once; it lives for the lifetime of the calling composable
@@ -102,7 +102,10 @@ actual fun rememberMrecAd(
         .build()
     val adFormat = if (isTablet) MaxAdFormat.LEADER else MaxAdFormat.MREC
 
-    val adView = remember(adUnitId, adPlacement, widthDp) {
+    val isAdReady = remember(adUnitId, adPlacement, adFormat, widthDp) { mutableStateOf(false) }
+    val hasFailed = remember(adUnitId, adPlacement, adFormat, widthDp) { mutableStateOf(false) }
+    val retryState = remember(adUnitId, adPlacement, adFormat, widthDp) { AdRetryState() }
+    val adView = remember(adUnitId, adPlacement, adFormat, widthDp) {
         MaxAdView(adUnitId, adFormat, config).apply {
             setListener(object : MaxAdViewAdListener {
                 override fun onAdLoaded(ad: MaxAd) {
@@ -137,13 +140,19 @@ actual fun rememberMrecAd(
         }
     }
 
-    val hasLoadStarted = remember { mutableStateOf(autoLoad) }
-    DisposableEffect(adUnitId, adPlacement) {
+    val hasLoadStarted = remember(adView) { mutableStateOf(autoLoad) }
+    DisposableEffect(adView) {
+        adView.setRevenueListener { ad ->
+            currentImpressionRevenue.value?.invoke(
+                MaxImpressionRevenue(ad.placement, ad.networkName, ad.revenue, ad.revenuePrecision),
+            )
+        }
         adView.placement = adPlacement
         if (autoLoad) {
             scope.loadAdAfterWebViewWarmup(appContext, adView)
         }
         onDispose {
+            adView.setRevenueListener(null)
             adView.setExtraParameter("allow_pause_auto_refresh_immediately", "true")
             adView.stopAutoRefresh()
             retryState.reset()
@@ -151,7 +160,7 @@ actual fun rememberMrecAd(
         }
     }
 
-    return remember(adUnitId, adPlacement) {
+    return remember(adView) {
         MrecAdState(
             nativeAdView = adView,
             isAdReadyState = isAdReady,

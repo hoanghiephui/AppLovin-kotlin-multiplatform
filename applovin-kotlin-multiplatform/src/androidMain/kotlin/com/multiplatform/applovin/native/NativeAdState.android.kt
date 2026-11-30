@@ -1,5 +1,6 @@
 package com.multiplatform.applovin.native
 
+import com.multiplatform.applovin.utils.MaxImpressionRevenue
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.view.ContextThemeWrapper
@@ -11,6 +12,7 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.view.ViewCompat
@@ -170,7 +172,10 @@ actual fun rememberNativeAd(
     onAdClicked: () -> Unit,
     onAdRevenuePaid: () -> Unit,
     onAdRetrying: (attempt: Int, delayMs: Long) -> Unit,
+    onImpressionRevenuePaid: ((MaxImpressionRevenue) -> Unit)?,
 ): NativeAdState {
+    val currentImpressionRevenue = rememberUpdatedState(onImpressionRevenuePaid)
+    val currentRevenuePaid = rememberUpdatedState(onAdRevenuePaid)
     if (adUnitId.isBlank()) {
         throw IllegalArgumentException("adUnitId must be a non-blank string")
     }
@@ -282,13 +287,20 @@ actual fun rememberNativeAd(
     // A hasLoadStarted flag prevents startLoad() from firing a second time if the caller
     // accidentally invokes it on an already-loading slot.
     val hasLoadStarted = remember { mutableStateOf(autoLoad) }
-    DisposableEffect(adUnitId, adPlacement) {
+    DisposableEffect(nativeAdLoader) {
+        nativeAdLoader.setRevenueListener { ad ->
+            currentRevenuePaid.value()
+            currentImpressionRevenue.value?.invoke(
+                MaxImpressionRevenue(ad.placement, ad.networkName, ad.revenue, ad.revenuePrecision),
+            )
+        }
         if (autoLoad) {
             // BUGFIX: Defer loadAd to next frame to avoid DexLoadReporter crash (BugSnag #6a074b168c3285d1a529cb0a)
             // loadAd triggers WebViewFactory.getProvider synchronously during composition.
             scope.launch { nativeAdLoader.loadAd(nativeAdView) }
         }
         onDispose {
+            nativeAdLoader.setRevenueListener(null)
             retryState.reset()
             loadedAdHolder.ad?.let { nativeAdLoader.destroy(it) }
             nativeAdLoader.destroy()

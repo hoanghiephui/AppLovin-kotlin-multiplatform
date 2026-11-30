@@ -2,14 +2,17 @@
 
 package com.multiplatform.applovin.mrec
 
+import com.multiplatform.applovin.utils.MaxImpressionRevenue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import co.touchlab.kermit.Logger
+import swiftPMImport.twix.watch.applovin.kotlin.multiplatform.MAAdRevenueDelegateProtocol
 import swiftPMImport.twix.watch.applovin.kotlin.multiplatform.MAAd
 import swiftPMImport.twix.watch.applovin.kotlin.multiplatform.MAAdFormat
 import swiftPMImport.twix.watch.applovin.kotlin.multiplatform.MAAdView
@@ -84,7 +87,9 @@ actual fun rememberMrecAd(
     autoLoad: Boolean,
     onAdLoaded: () -> Unit,
     onAdLoadFailed: (error: String) -> Unit,
+    onImpressionRevenuePaid: ((MaxImpressionRevenue) -> Unit)?,
 ): MrecAdState {
+    val currentImpressionRevenue = rememberUpdatedState(onImpressionRevenuePaid)
     val isAdReady = remember { mutableStateOf(false) }
     val hasFailed = remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -136,6 +141,11 @@ actual fun rememberMrecAd(
     // MAAdView.delegate is an ObjC `weak` property and does NOT retain the object.
     val delegate = remember(adView, adPlacement) {
         MrecAdDelegate(
+            onRevenue = { ad ->
+                currentImpressionRevenue.value?.invoke(
+                    MaxImpressionRevenue(ad.placement, ad.networkName, ad.revenue, ad.revenuePrecision),
+                )
+            },
             onAdLoaded = {
                 retryState.reset()
                 isAdReady.value = true
@@ -166,6 +176,7 @@ actual fun rememberMrecAd(
     val hasLoadStarted = remember { mutableStateOf(autoLoad) }
     DisposableEffect(adUnitId, adPlacement) {
         adView.setDelegate(delegate)
+        adView.setRevenueDelegate(delegate)
         adView.setPlacement(adPlacement)
         if (autoLoad) adView.loadAd()
 
@@ -173,6 +184,7 @@ actual fun rememberMrecAd(
             adView.setExtraParameterForKey("allow_pause_auto_refresh_immediately", "true")
             adView.stopAutoRefresh()
             retryState.reset()
+            adView.setRevenueDelegate(null)
             adView.setDelegate(null)  // nullify delegate — any in-flight auto-refresh callbacks become no-ops
             adView.removeFromSuperview()
         }
@@ -207,9 +219,14 @@ actual fun rememberMrecAd(
 // ---------------------------------------------------------------------------
 
 private class MrecAdDelegate(
+    private val onRevenue: (MAAd) -> Unit,
     private val onAdLoaded: () -> Unit,
     private val onAdLoadFailed: (String) -> Unit,
-) : NSObject(), MAAdViewAdDelegateProtocol {
+) : NSObject(), MAAdViewAdDelegateProtocol, MAAdRevenueDelegateProtocol {
+
+    override fun didPayRevenueForAd(ad: MAAd) {
+        onRevenue(ad)
+    }
 
     override fun didLoadAd(ad: MAAd) {
         onAdLoaded()
