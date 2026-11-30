@@ -32,25 +32,27 @@ import platform.CoreGraphics.CGRectMake
 import platform.UIKit.UIColor
 import platform.darwin.NSObject
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.math.roundToLong
+import kotlinx.cinterop.useContents
 
 /**
  * iOS implementation of [MrecAdState].
  *
  * @param nativeAdView the underlying [MAAdView]; `internal` so [MrecAdView] (same module)
  *   can pass it directly to [UIKitView] without an extra wrapper.
- * @param isAdReadyState mutable backing state for [isAdReady].
+ * @param loadedAd backed by the last valid creative from this MAX view.
  * @param isTablet `true` when the ad was created with [MAAdFormat.leader] (tablet layout).
  */
 @Immutable
 actual class MrecAdState(
     internal val nativeAdView: MAAdView,
-    private val isAdReadyState: MutableState<Boolean>,
+    private val loadedAd: MutableState<MAAd?>,
     private val hasFailedState: MutableState<Boolean>,
     actual val isTablet: Boolean = false,
     private val onRefresh: () -> Unit,
     private val onStartLoad: () -> Unit,
 ) {
-    actual val isAdReady: Boolean get() = isAdReadyState.value
+    actual val isAdReady: Boolean get() = loadedAd.value != null
 
     /** `true` when all retry attempts are exhausted and no ad could be loaded. */
     actual val hasFailed: Boolean get() = hasFailedState.value
@@ -94,6 +96,7 @@ actual fun rememberMrecAd(
     horizontalPadding: Dp,
     isActive: Boolean,
 ): MrecAdState {
+    val deliveryLog = remember { Logger.withTag("MaxMrecDelivery") }
     val currentImpressionRevenue = rememberUpdatedState(onImpressionRevenuePaid)
     val loadAllowed = rememberUpdatedState(isActive)
     val scope = rememberCoroutineScope()
@@ -134,7 +137,7 @@ actual fun rememberMrecAd(
         }
     }
 
-    val isAdReady = remember(adView) { mutableStateOf(false) }
+    val loadedAd = remember(adView) { mutableStateOf<MAAd?>(null) }
     val hasFailed = remember(adView) { mutableStateOf(false) }
     val retryState = remember(adView) { AdRetryState() }
     val hasLoadStarted = remember(adView) { mutableStateOf(false) }
@@ -149,16 +152,28 @@ actual fun rememberMrecAd(
                     MaxImpressionRevenue(ad.placement, ad.networkName, ad.revenue, ad.revenuePrecision),
                 )
             },
-            onAdLoaded = {
+            onAdLoaded = { ad ->
+                deliveryLog.d {
+                    val creativeSize = ad.size.useContents { "${width}x${height}" }
+                    "loaded placement=$adPlacement load_ms=${(ad.requestLatency * 1000).roundToLong()}" +
+                        " adaptive_width_pt=$adaptiveWidth max_height_pt=${if (isTablet) 90 else height}" +
+                        " creative_pt=$creativeSize"
+                }
                 retryState.reset()
-                isAdReady.value = true
+                loadedAd.value = ad
                 hasFailed.value = false
                 onAdLoaded()
             },
             onAdLoadFailed = onFailure@ { error ->
+                val retainedCreative = loadedAd.value != null
+                deliveryLog.d {
+                    "load_failed placement=$adPlacement error_code=${error.code.toInt()}" +
+                        " load_ms=${(error.requestLatency * 1000).roundToLong()} retained=$retainedCreative" +
+                        " adaptive_width_pt=$adaptiveWidth max_height_pt=${if (isTablet) 90 else height}"
+                }
                 if (!loadAllowed.value) {
                     retryState.reset()
-                    if (!isAdReady.value) hasLoadStarted.value = false
+                    if (loadedAd.value == null) hasLoadStarted.value = false
                     return@onFailure
                 }
                 if (retryState.canRetry) {
@@ -175,10 +190,16 @@ actual fun rememberMrecAd(
                     })
                 } else {
                     // All retries exhausted — surface the failure to the caller.
-                    hasFailed.value = true
-                    onAdLoadFailed(error)
+                    hasFailed.value = !retainedCreative
+                    onAdLoadFailed(error.message)
                 }
-                isAdReady.value = false
+            },
+            onAdDisplayFailed = { ad, error ->
+                val invalidated = loadedAd.value == ad
+                if (invalidated) loadedAd.value = null
+                deliveryLog.d {
+                    "display_failed placement=$adPlacement error_code=${error.code.toInt()} invalidated=$invalidated"
+                }
             },
         )
     }
@@ -215,12 +236,12 @@ actual fun rememberMrecAd(
             if (shouldPause) adView.pauseRefresh() else adView.startAutoRefresh()
             refreshPaused.value = shouldPause
             Logger.withTag("MaxMrecDelivery").d {
-                "auto_refresh placement=$adPlacement paused=$shouldPause ready=${isAdReady.value}"
+                "auto_refresh placement=$adPlacement paused=$shouldPause ready=${loadedAd.value != null}"
             }
         }
         if (!isActive && (hasFailed.value || retryState.job?.isActive == true)) {
             retryState.reset()
-            if (!isAdReady.value) hasLoadStarted.value = false
+            if (loadedAd.value == null) hasLoadStarted.value = false
         }
         if (autoLoad) startLoad()
     }
@@ -228,13 +249,12 @@ actual fun rememberMrecAd(
     return remember(adView) {
         MrecAdState(
             nativeAdView = adView,
-            isAdReadyState = isAdReady,
+            loadedAd = loadedAd,
             hasFailedState = hasFailed,
             isTablet = isTablet,
             onRefresh = {
                 if (loadAllowed.value) {
                     retryState.reset()
-                    isAdReady.value = false
                     hasFailed.value = false
                     hasLoadStarted.value = true
                     adView.loadAd()
@@ -256,8 +276,9 @@ private fun MAAdView.pauseRefresh() {
 
 private class MrecAdDelegate(
     private val onRevenue: (MAAd) -> Unit,
-    private val onAdLoaded: () -> Unit,
-    private val onAdLoadFailed: (String) -> Unit,
+    private val onAdLoaded: (MAAd) -> Unit,
+    private val onAdLoadFailed: (MAError) -> Unit,
+    private val onAdDisplayFailed: (MAAd, MAError) -> Unit,
 ) : NSObject(), MAAdViewAdDelegateProtocol, MAAdRevenueDelegateProtocol {
 
     override fun didPayRevenueForAd(ad: MAAd) {
@@ -265,19 +286,21 @@ private class MrecAdDelegate(
     }
 
     override fun didLoadAd(ad: MAAd) {
-        onAdLoaded()
+        onAdLoaded(ad)
     }
 
     override fun didFailToLoadAdForAdUnitIdentifier(
         adUnitIdentifier: String,
         withError: MAError,
     ) {
-        onAdLoadFailed(withError.message)
+        onAdLoadFailed(withError)
     }
 
     override fun didClickAd(ad: MAAd) {}
     override fun didDisplayAd(ad: MAAd) {}
-    override fun didFailToDisplayAd(ad: MAAd, withError: MAError) {}
+    override fun didFailToDisplayAd(ad: MAAd, withError: MAError) {
+        onAdDisplayFailed(ad, withError)
+    }
     override fun didHideAd(ad: MAAd) {}
     override fun didExpandAd(ad: MAAd) {}
     override fun didCollapseAd(ad: MAAd) {}

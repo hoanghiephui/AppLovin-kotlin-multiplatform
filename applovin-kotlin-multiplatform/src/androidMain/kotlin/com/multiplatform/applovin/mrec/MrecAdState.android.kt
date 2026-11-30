@@ -39,19 +39,19 @@ import kotlin.time.Duration.Companion.milliseconds
  *
  * @param nativeAdView the underlying [MaxAdView]; `internal` so [MrecAdView] (same module)
  *   can pass it directly to [AndroidView] without an extra wrapper.
- * @param isAdReadyState mutable backing state for [isAdReady].
+ * @param loadedAd backed by the last valid creative from this MAX view.
  * @param isTablet `true` when the ad was created with [MaxAdFormat.LEADER] (tablet layout).
  */
 @Immutable
 actual class MrecAdState(
     internal val nativeAdView: MaxAdView,
-    private val isAdReadyState: MutableState<Boolean>,
+    private val loadedAd: MutableState<MaxAd?>,
     private val hasFailedState: MutableState<Boolean>,
     actual val isTablet: Boolean = false,
     private val onRefresh: () -> Unit,
     private val onStartLoad: () -> Unit,
 ) {
-    actual val isAdReady: Boolean get() = isAdReadyState.value
+    actual val isAdReady: Boolean get() = loadedAd.value != null
 
     /** `true` when all retry attempts are exhausted and no ad could be loaded. */
     actual val hasFailed: Boolean get() = hasFailedState.value
@@ -89,6 +89,7 @@ actual fun rememberMrecAd(
     horizontalPadding: Dp,
     isActive: Boolean,
 ): MrecAdState {
+    val deliveryLog = remember { Logger.withTag("MaxMrecDelivery") }
     val currentImpressionRevenue = rememberUpdatedState(onImpressionRevenuePaid)
     val loadAllowed = rememberUpdatedState(isActive)
     val scope = rememberCoroutineScope()
@@ -109,7 +110,7 @@ actual fun rememberMrecAd(
     val heightPx = with(density) { heightDp.dp.roundToPx() }
     val adFormat = if (isTablet) MaxAdFormat.LEADER else MaxAdFormat.MREC
 
-    val isAdReady = remember(adUnitId, adPlacement, adFormat, widthPx, heightPx) { mutableStateOf(false) }
+    val loadedAd = remember(adUnitId, adPlacement, adFormat, widthPx, heightPx) { mutableStateOf<MaxAd?>(null) }
     val hasFailed = remember(adUnitId, adPlacement, adFormat, widthPx, heightPx) { mutableStateOf(false) }
     val retryState = remember(adUnitId, adPlacement, adFormat, widthPx, heightPx) { AdRetryState() }
     val hasLoadStarted = remember(adUnitId, adPlacement, adFormat, widthPx, heightPx) { mutableStateOf(false) }
@@ -122,16 +123,27 @@ actual fun rememberMrecAd(
         MaxAdView(adUnitId, adFormat, config).apply {
             setListener(object : MaxAdViewAdListener {
                 override fun onAdLoaded(ad: MaxAd) {
+                    deliveryLog.d {
+                        "loaded placement=$adPlacement load_ms=${ad.requestLatencyMillis}" +
+                            " adaptive_width_dp=$widthDp max_height_dp=$heightDp" +
+                            " creative_dp=${ad.size.width}x${ad.size.height}"
+                    }
                     retryState.reset()
-                    isAdReady.value = true
+                    loadedAd.value = ad
                     hasFailed.value = false
                     onAdLoaded()
                 }
 
                 override fun onAdLoadFailed(adUnitId: String, error: MaxError) {
+                    val retainedCreative = loadedAd.value != null
+                    deliveryLog.d {
+                        "load_failed placement=$adPlacement error_code=${error.code}" +
+                            " load_ms=${error.requestLatencyMillis} retained=$retainedCreative" +
+                            " adaptive_width_dp=$widthDp max_height_dp=$heightDp"
+                    }
                     if (!loadAllowed.value) {
                         retryState.reset()
-                        if (!isAdReady.value) hasLoadStarted.value = false
+                        if (loadedAd.value == null) hasLoadStarted.value = false
                         return
                     }
                     if (retryState.canRetry) {
@@ -146,16 +158,21 @@ actual fun rememberMrecAd(
                             }
                         })
                     } else {
-                        hasFailed.value = true
+                        hasFailed.value = !retainedCreative
                         onAdLoadFailed(error.message)
                     }
-                    isAdReady.value = false
                 }
 
                 // ... other overrides
                 override fun onAdClicked(ad: MaxAd) {}
                 override fun onAdDisplayed(ad: MaxAd) {}
-                override fun onAdDisplayFailed(ad: MaxAd, error: MaxError) {}
+                override fun onAdDisplayFailed(ad: MaxAd, error: MaxError) {
+                    val invalidated = loadedAd.value === ad
+                    if (invalidated) loadedAd.value = null
+                    deliveryLog.d {
+                        "display_failed placement=$adPlacement error_code=${error.code} invalidated=$invalidated"
+                    }
+                }
                 override fun onAdHidden(ad: MaxAd) {}
                 override fun onAdExpanded(ad: MaxAd) {}
                 override fun onAdCollapsed(ad: MaxAd) {}
@@ -207,12 +224,12 @@ actual fun rememberMrecAd(
             if (shouldPause) adView.pauseRefresh() else adView.startAutoRefresh()
             refreshPaused.value = shouldPause
             Logger.withTag("MaxMrecDelivery").d {
-                "auto_refresh placement=$adPlacement paused=$shouldPause ready=${isAdReady.value}"
+                "auto_refresh placement=$adPlacement paused=$shouldPause ready=${loadedAd.value != null}"
             }
         }
         if (!isActive && (hasFailed.value || retryState.job?.isActive == true)) {
             retryState.reset()
-            if (!isAdReady.value) hasLoadStarted.value = false
+            if (loadedAd.value == null) hasLoadStarted.value = false
         }
         if (autoLoad) startLoad()
     }
@@ -220,13 +237,12 @@ actual fun rememberMrecAd(
     return remember(adView) {
         MrecAdState(
             nativeAdView = adView,
-            isAdReadyState = isAdReady,
+            loadedAd = loadedAd,
             hasFailedState = hasFailed,
             isTablet = isTablet,
             onRefresh = {
                 if (loadAllowed.value) {
                     retryState.reset()
-                    isAdReady.value = false
                     hasFailed.value = false
                     hasLoadStarted.value = true
                     requestAd()
