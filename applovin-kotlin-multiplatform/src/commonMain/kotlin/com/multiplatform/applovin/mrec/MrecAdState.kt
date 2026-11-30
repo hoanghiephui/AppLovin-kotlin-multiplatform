@@ -61,6 +61,8 @@ expect class MrecAdState {
  *   receives an error description string.
  * @param autoRefresh Whether MAX may automatically load another creative.
  * @param onImpressionRevenuePaid Receives MAX impression revenue and attribution.
+ * @param slotWidthPx Measured width of the host after padding, in Compose pixels. If omitted,
+ *   the adaptive request uses the window width minus [horizontalPadding] on each side.
  */
 @Composable
 expect fun rememberMrecAd(
@@ -74,4 +76,5 @@ expect fun rememberMrecAd(
     autoRefresh: Boolean = true,
     horizontalPadding: Dp = 0.dp,
     isActive: Boolean = true,
+    slotWidthPx: Int? = null,
 ): MrecAdState

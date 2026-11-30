@@ -25,6 +25,7 @@ import com.applovin.mediation.MaxAdViewAdListener
 import com.applovin.mediation.MaxAdViewConfiguration
 import com.applovin.mediation.MaxError
 import com.applovin.mediation.ads.MaxAdView
+import com.applovin.sdk.AppLovinSdkUtils
 import com.multiplatform.applovin.utils.AdRetryState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -88,6 +89,7 @@ actual fun rememberMrecAd(
     autoRefresh: Boolean,
     horizontalPadding: Dp,
     isActive: Boolean,
+    slotWidthPx: Int?,
 ): MrecAdState {
     val deliveryLog = remember { Logger.withTag("MaxMrecDelivery") }
     val currentImpressionRevenue = rememberUpdatedState(onImpressionRevenuePaid)
@@ -100,21 +102,24 @@ actual fun rememberMrecAd(
     // We include widthDp in the remember keys to recreate and adjust configuration on configuration changes (e.g. orientation)
 
     val density = LocalDensity.current
-    val containerSize = LocalWindowInfo.current.containerSize
-    val widthPx = with(density) {
-        maxOf(300.dp.roundToPx(), containerSize.width - 2 * horizontalPadding.roundToPx())
+    val widthPx = slotWidthPx ?: with(density) {
+        maxOf(300.dp.roundToPx(), LocalWindowInfo.current.containerSize.width - 2 * horizontalPadding.roundToPx())
     }
-    // MAX rounds the native view width up when it converts pixels to dp.
-    val widthDp = with(density) { ceil(widthPx.toDp().value).toInt() }
+    val widthDp = if (slotWidthPx == null) {
+        with(density) { ceil(widthPx.toDp().value).toInt() }
+    } else {
+        // MAX validates against its own rounded conversion of the native view width.
+        AppLovinSdkUtils.pxToDp(appContext, widthPx)
+    }
     val heightDp = if (isTablet) 90 else 250
     val heightPx = with(density) { heightDp.dp.roundToPx() }
     val adFormat = if (isTablet) MaxAdFormat.LEADER else MaxAdFormat.MREC
 
-    val loadedAd = remember(adUnitId, adPlacement, adFormat, widthPx, heightPx) { mutableStateOf<MaxAd?>(null) }
-    val hasFailed = remember(adUnitId, adPlacement, adFormat, widthPx, heightPx) { mutableStateOf(false) }
-    val retryState = remember(adUnitId, adPlacement, adFormat, widthPx, heightPx) { AdRetryState() }
-    val hasLoadStarted = remember(adUnitId, adPlacement, adFormat, widthPx, heightPx) { mutableStateOf(false) }
-    val adView = remember(adUnitId, adPlacement, adFormat, widthPx, heightPx) {
+    val loadedAd = remember(adUnitId, adPlacement, adFormat, widthPx, widthDp, heightPx) { mutableStateOf<MaxAd?>(null) }
+    val hasFailed = remember(adUnitId, adPlacement, adFormat, widthPx, widthDp, heightPx) { mutableStateOf(false) }
+    val retryState = remember(adUnitId, adPlacement, adFormat, widthPx, widthDp, heightPx) { AdRetryState() }
+    val hasLoadStarted = remember(adUnitId, adPlacement, adFormat, widthPx, widthDp, heightPx) { mutableStateOf(false) }
+    val adView = remember(adUnitId, adPlacement, adFormat, widthPx, widthDp, heightPx) {
         val config = MaxAdViewConfiguration.builder()
             .setAdaptiveType(MaxAdViewConfiguration.AdaptiveType.INLINE)
             .setAdaptiveWidth(widthDp)

@@ -95,14 +95,18 @@ actual fun rememberMrecAd(
     autoRefresh: Boolean,
     horizontalPadding: Dp,
     isActive: Boolean,
+    slotWidthPx: Int?,
 ): MrecAdState {
     val deliveryLog = remember { Logger.withTag("MaxMrecDelivery") }
     val currentImpressionRevenue = rememberUpdatedState(onImpressionRevenuePaid)
     val loadAllowed = rememberUpdatedState(isActive)
     val scope = rememberCoroutineScope()
-    val windowWidthPx = LocalWindowInfo.current.containerSize.width
-    val windowWidth = with(LocalDensity.current) { windowWidthPx.toDp().value.toDouble() }
-    val adaptiveWidth = maxOf(300.0, windowWidth - 2.0 * horizontalPadding.value)
+    val adaptiveWidth = with(LocalDensity.current) {
+        slotWidthPx?.toDp()?.value?.toDouble() ?: maxOf(
+            300.0,
+            LocalWindowInfo.current.containerSize.width.toDp().value.toDouble() - 2.0 * horizontalPadding.value,
+        )
+    }
 
     // Set a maximum height, in points, for the inline adaptive MREC. Otherwise, use standard MREC height of 250 points.
     val height = 250.0
