@@ -19,7 +19,12 @@ kotlin {
     }
     configure<com.android.build.api.dsl.KotlinMultiplatformAndroidLibraryTarget> {
         namespace = "twix.watch.applovin"
-        compileSdk = libs.versions.android.compileSdk.get().toInt()
+        // Compose 1.13 libraries require compileSdk 37.1 or later (AAR metadata check).
+        compileSdk {
+            version = release(37) {
+                minorApiLevel = 2
+            }
+        }
         minSdk = libs.versions.android.minSdk.get().toInt()
         withHostTest {}
     }
