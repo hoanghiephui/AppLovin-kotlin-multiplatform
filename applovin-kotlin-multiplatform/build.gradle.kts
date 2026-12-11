@@ -37,7 +37,7 @@ kotlin {
         )
         swiftPackage(
             url = url("https://github.com/AppLovin/AppLovin-MAX-Swift-Package-InMobi.git"),
-            version = exact("11050000.0.0"),
+            version = exact("11060000.0.0"),
             products = listOf(product("AppLovinMediationInMobiAdapter")),
         )
     }
@@ -75,7 +75,7 @@ kotlin {
             implementation(libs.services.ads.identifier)
             implementation("androidx.constraintlayout:constraintlayout:2.2.2")
             implementation("com.google.android.material:material:1.14.0")
-            implementation("com.applovin.mediation:inmobi-adapter:11.5.1.0")
+            implementation("com.applovin.mediation:inmobi-adapter:11.6.0.0")
             implementation("com.applovin.mediation:ironsource-adapter:9.8.0.0.0")
             implementation("com.applovin.mediation:unityads-adapter:4.22.0.0")
             implementation(libs.cronet.api)
