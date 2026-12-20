@@ -6,6 +6,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
+import com.multiplatform.applovin.utils.MaxImpressionRevenue
 import kotlinx.coroutines.flow.first
 
 /**
@@ -478,6 +479,9 @@ internal fun nativeAdReadyLayout(
  *   the 0-based slot index.
  * @param onAdLoadFailed Invoked on the main thread when a slot exhausts all retries; receives
  *   the slot index and an error description.
+ * @param onAdLoadFailedWithCode Invoked with a failed load's slot index, MAX error code and description, together with [onAdLoadFailed].
+ * @param onImpressionRevenuePaid Receives MAX impression revenue and attribution for every slot.
+ * @param onAdLoadStarted Invoked with the slot index right before every SDK load request that slot makes, retries included.
  */
 @Composable
 fun rememberNativeAdPlacer(
@@ -491,6 +495,9 @@ fun rememberNativeAdPlacer(
     autoLoad: Boolean = true,
     onAdLoaded: (slot: Int) -> Unit = {},
     onAdLoadFailed: (slot: Int, error: String) -> Unit = { _, _ -> },
+    onAdLoadFailedWithCode: (slot: Int, code: Int, error: String) -> Unit = { _, _, _ -> },
+    onImpressionRevenuePaid: ((MaxImpressionRevenue) -> Unit)? = null,
+    onAdLoadStarted: (slot: Int) -> Unit,
 ): NativeAdPlacerState {
     // Effective pool size: capped so we never allocate more slots than needed.
     val effectiveMax = minOf(maxAdCount, POOL_SIZE)
@@ -510,6 +517,9 @@ fun rememberNativeAdPlacer(
         autoLoad = autoLoad,
         onAdLoaded = { if (0 < effectiveMax) onAdLoaded(0) },
         onAdLoadFailed = { e -> if (0 < effectiveMax) onAdLoadFailed(0, e) },
+        onAdLoadFailedWithCode = { code, e -> if (0 < effectiveMax) onAdLoadFailedWithCode(0, code, e) },
+        onImpressionRevenuePaid = onImpressionRevenuePaid,
+        onAdLoadStarted = { if (0 < effectiveMax) onAdLoadStarted(0) },
     )
     val slot1 = if (effectiveMax > 1) {
         rememberNativeAd(
@@ -520,6 +530,9 @@ fun rememberNativeAdPlacer(
             autoLoad = false,
             onAdLoaded = { onAdLoaded(1) },
             onAdLoadFailed = { e -> onAdLoadFailed(1, e) },
+            onAdLoadFailedWithCode = { code, e -> onAdLoadFailedWithCode(1, code, e) },
+            onImpressionRevenuePaid = onImpressionRevenuePaid,
+            onAdLoadStarted = { onAdLoadStarted(1) },
         )
     } else {
         rememberDisabledNativeAd()
@@ -533,6 +546,9 @@ fun rememberNativeAdPlacer(
             autoLoad = false,
             onAdLoaded = { onAdLoaded(2) },
             onAdLoadFailed = { e -> onAdLoadFailed(2, e) },
+            onAdLoadFailedWithCode = { code, e -> onAdLoadFailedWithCode(2, code, e) },
+            onImpressionRevenuePaid = onImpressionRevenuePaid,
+            onAdLoadStarted = { onAdLoadStarted(2) },
         )
     } else {
         rememberDisabledNativeAd()
@@ -546,6 +562,9 @@ fun rememberNativeAdPlacer(
             autoLoad = false,
             onAdLoaded = { onAdLoaded(3) },
             onAdLoadFailed = { e -> onAdLoadFailed(3, e) },
+            onAdLoadFailedWithCode = { code, e -> onAdLoadFailedWithCode(3, code, e) },
+            onImpressionRevenuePaid = onImpressionRevenuePaid,
+            onAdLoadStarted = { onAdLoadStarted(3) },
         )
     } else {
         rememberDisabledNativeAd()
@@ -597,3 +616,32 @@ fun rememberNativeAdPlacer(
         )
     }
 }
+
+/**
+ * Entry point that predates the analytics hooks; forwards to the overload that takes them, with no-op callbacks.
+ */
+@Composable
+fun rememberNativeAdPlacer(
+    adUnitId: String,
+    adPlacement: String,
+    isDark: Boolean,
+    layout: NativeAdLayout = NativeAdLayout.Medium,
+    fixedPositions: List<Int> = listOf(3),
+    repeatingInterval: Int = 5,
+    maxAdCount: Int = 10,
+    autoLoad: Boolean = true,
+    onAdLoaded: (slot: Int) -> Unit = {},
+    onAdLoadFailed: (slot: Int, error: String) -> Unit = { _, _ -> },
+): NativeAdPlacerState = rememberNativeAdPlacer(
+        adUnitId = adUnitId,
+        adPlacement = adPlacement,
+        isDark = isDark,
+        layout = layout,
+        fixedPositions = fixedPositions,
+        repeatingInterval = repeatingInterval,
+        maxAdCount = maxAdCount,
+        autoLoad = autoLoad,
+        onAdLoaded = onAdLoaded,
+        onAdLoadFailed = onAdLoadFailed,
+        onAdLoadStarted = {},
+    )
