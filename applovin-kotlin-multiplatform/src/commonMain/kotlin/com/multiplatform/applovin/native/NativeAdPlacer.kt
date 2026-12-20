@@ -519,7 +519,7 @@ fun rememberNativeAdPlacer(
         onAdLoadFailed = { e -> if (0 < effectiveMax) onAdLoadFailed(0, e) },
         onAdLoadFailedWithCode = { code, e -> if (0 < effectiveMax) onAdLoadFailedWithCode(0, code, e) },
         onImpressionRevenuePaid = onImpressionRevenuePaid,
-        onAdLoadStarted = { onAdLoadStarted(0) },
+        onAdLoadStarted = { if (0 < effectiveMax) onAdLoadStarted(0) },
     )
     val slot1 = if (effectiveMax > 1) {
         rememberNativeAd(
