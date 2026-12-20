@@ -86,6 +86,8 @@ expect class NativeAdState {
  *   retry attempts; receives an error description string.
  * @param onAdLoadFailedWithCode Invoked together with [onAdLoadFailed] after all retries, with the MAX error code
  *   (`MaxError.code` on Android, `MAError.code` on iOS) and the same description string.
+ * @param onAdLoadStarted Invoked right before every SDK load request this state makes: the first load, a manual refresh,
+ *   a retry after a failure and a transparent reload after expiry. Lets callers count requests.
  * @param onAdClicked Invoked on the main thread when the user taps the ad.
  * @param onAdRevenuePaid Called when MAX reports impression revenue.
  * @param onImpressionRevenuePaid Receives MAX impression revenue and attribution.
@@ -109,6 +111,7 @@ expect fun rememberNativeAd(
     onAdLoaded: () -> Unit = {},
     onAdLoadFailed: (error: String) -> Unit = {},
     onAdLoadFailedWithCode: (code: Int, error: String) -> Unit = { _, _ -> },
+    onAdLoadStarted: () -> Unit = {},
     onAdClicked: () -> Unit = {},
     onAdRevenuePaid: () -> Unit = {},
     onAdRetrying: (attempt: Int, delayMs: Long) -> Unit = { _, _ -> },

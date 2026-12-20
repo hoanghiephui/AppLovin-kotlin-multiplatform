@@ -435,6 +435,7 @@ actual fun rememberNativeAd(
     onAdLoaded: () -> Unit,
     onAdLoadFailed: (error: String) -> Unit,
     onAdLoadFailedWithCode: (code: Int, error: String) -> Unit,
+    onAdLoadStarted: () -> Unit,
     onAdClicked: () -> Unit,
     onAdRevenuePaid: () -> Unit,
     onAdRetrying: (attempt: Int, delayMs: Long) -> Unit,
@@ -520,6 +521,7 @@ actual fun rememberNativeAd(
                     onAdRetrying(retryState.count, delayMs)
                     retryState.setJob(scope.launch {
                         delay(delayMs.milliseconds)
+                        onAdLoadStarted()
                         loader.loadAdIntoAdView(nativeAdView)
                     })
                 } else {
@@ -540,7 +542,10 @@ actual fun rememberNativeAd(
     DisposableEffect(adUnitId, adPlacement) {
         loader.setNativeAdDelegate(delegate)
         loader.setRevenueDelegate(delegate)
-        if (autoLoad) loader.loadAdIntoAdView(nativeAdView)
+        if (autoLoad) {
+            onAdLoadStarted()
+            loader.loadAdIntoAdView(nativeAdView)
+        }
         onDispose {
             retryState.reset()
             loadedAdHolder.ad?.let { loader.destroyAd(it) }
@@ -561,12 +566,14 @@ actual fun rememberNativeAd(
                 isAdReady.value = false
                 hasFailed.value = false
                 hasLoadStarted.value = true
+                onAdLoadStarted()
                 loader.loadAdIntoAdView(nativeAdView)
             },
             onStartLoad = {
                 // Guard: only start once; subsequent calls are no-ops.
                 if (!hasLoadStarted.value) {
                     hasLoadStarted.value = true
+                    onAdLoadStarted()
                     loader.loadAdIntoAdView(nativeAdView)
                 }
             },

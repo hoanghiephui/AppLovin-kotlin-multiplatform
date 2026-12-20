@@ -96,6 +96,7 @@ actual fun rememberMrecAd(
     onAdLoaded: () -> Unit,
     onAdLoadFailed: (error: String) -> Unit,
     onAdLoadFailedWithCode: (code: Int, error: String) -> Unit,
+    onAdLoadStarted: () -> Unit,
     onImpressionRevenuePaid: ((MaxImpressionRevenue) -> Unit)?,
     autoRefresh: Boolean,
     horizontalPadding: Dp,
@@ -191,6 +192,7 @@ actual fun rememberMrecAd(
                     retryState.setJob(scope.launch {
                         delay(delayMs.milliseconds)
                         if (loadAllowed.value) {
+                            onAdLoadStarted()
                             adView.loadAd()
                         } else {
                             retryState.reset()
@@ -218,6 +220,7 @@ actual fun rememberMrecAd(
         if (!loadAllowed.value || hasLoadStarted.value) return
         hasLoadStarted.value = true
         hasFailed.value = false
+        onAdLoadStarted()
         adView.loadAd()
     }
 
@@ -267,6 +270,7 @@ actual fun rememberMrecAd(
                     retryState.reset()
                     hasFailed.value = false
                     hasLoadStarted.value = true
+                    onAdLoadStarted()
                     adView.loadAd()
                 }
             },

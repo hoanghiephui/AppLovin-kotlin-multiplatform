@@ -170,6 +170,7 @@ actual fun rememberNativeAd(
     onAdLoaded: () -> Unit,
     onAdLoadFailed: (error: String) -> Unit,
     onAdLoadFailedWithCode: (code: Int, error: String) -> Unit,
+    onAdLoadStarted: () -> Unit,
     onAdClicked: () -> Unit,
     onAdRevenuePaid: () -> Unit,
     onAdRetrying: (attempt: Int, delayMs: Long) -> Unit,
@@ -260,6 +261,7 @@ actual fun rememberNativeAd(
                         onAdRetrying(retryState.count, delayMs)
                         retryState.setJob(scope.launch {
                             delay(delayMs.milliseconds)
+                            onAdLoadStarted()
                             loadAd(nativeAdView)
                         })
                     } else {
@@ -277,6 +279,7 @@ actual fun rememberNativeAd(
                 override fun onNativeAdExpired(ad: MaxAd) {
                     // Transparent refresh: reload into the same view so isAdReady stays true.
                     // Colors will be re-applied by the next onNativeAdLoaded callback.
+                    onAdLoadStarted()
                     loadAd(nativeAdView)
                 }
             })
@@ -299,7 +302,10 @@ actual fun rememberNativeAd(
         if (autoLoad) {
             // BUGFIX: Defer loadAd to next frame to avoid DexLoadReporter crash (BugSnag #6a074b168c3285d1a529cb0a)
             // loadAd triggers WebViewFactory.getProvider synchronously during composition.
-            scope.launch { nativeAdLoader.loadAd(nativeAdView) }
+            scope.launch {
+                onAdLoadStarted()
+                nativeAdLoader.loadAd(nativeAdView)
+            }
         }
         onDispose {
             nativeAdLoader.setRevenueListener(null)
@@ -320,14 +326,20 @@ actual fun rememberNativeAd(
                 hasFailed.value = false
                 hasLoadStarted.value = true
                 // BUGFIX: Defer loadAd for manually triggered refresh as well
-                scope.launch { nativeAdLoader.loadAd(nativeAdView) }
+                scope.launch {
+                onAdLoadStarted()
+                nativeAdLoader.loadAd(nativeAdView)
+            }
             },
             onStartLoad = {
                 // Guard: only start once; subsequent calls are no-ops.
                 if (!hasLoadStarted.value) {
                     hasLoadStarted.value = true
                     // BUGFIX: Defer loadAd to avoid DexLoadReporter/WebViewFactory crash
-                    scope.launch { nativeAdLoader.loadAd(nativeAdView) }
+                    scope.launch {
+                onAdLoadStarted()
+                nativeAdLoader.loadAd(nativeAdView)
+            }
                 }
             },
         )
