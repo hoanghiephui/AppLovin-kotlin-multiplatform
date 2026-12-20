@@ -481,6 +481,7 @@ internal fun nativeAdReadyLayout(
  *   the slot index and an error description.
  * @param onAdLoadFailedWithCode Invoked with a failed load's slot index, MAX error code and description, together with [onAdLoadFailed].
  * @param onImpressionRevenuePaid Receives MAX impression revenue and attribution for every slot.
+ * @param onAdLoadAttemptFailed Invoked with the slot index, MAX error code and description on every failed SDK load attempt, retries included.
  * @param onAdLoadStarted Invoked with the slot index right before every SDK load request that slot makes, retries included.
  */
 @Composable
@@ -497,6 +498,7 @@ fun rememberNativeAdPlacer(
     onAdLoadFailed: (slot: Int, error: String) -> Unit = { _, _ -> },
     onAdLoadFailedWithCode: (slot: Int, code: Int, error: String) -> Unit = { _, _, _ -> },
     onImpressionRevenuePaid: ((MaxImpressionRevenue) -> Unit)? = null,
+    onAdLoadAttemptFailed: (slot: Int, code: Int, error: String) -> Unit = { _, _, _ -> },
     onAdLoadStarted: (slot: Int) -> Unit,
 ): NativeAdPlacerState {
     // Effective pool size: capped so we never allocate more slots than needed.
@@ -520,6 +522,7 @@ fun rememberNativeAdPlacer(
         onAdLoadFailedWithCode = { code, e -> if (0 < effectiveMax) onAdLoadFailedWithCode(0, code, e) },
         onImpressionRevenuePaid = onImpressionRevenuePaid,
         onAdLoadStarted = { if (0 < effectiveMax) onAdLoadStarted(0) },
+        onAdLoadAttemptFailed = { code, e -> if (0 < effectiveMax) onAdLoadAttemptFailed(0, code, e) },
     )
     val slot1 = if (effectiveMax > 1) {
         rememberNativeAd(
@@ -533,6 +536,7 @@ fun rememberNativeAdPlacer(
             onAdLoadFailedWithCode = { code, e -> onAdLoadFailedWithCode(1, code, e) },
             onImpressionRevenuePaid = onImpressionRevenuePaid,
             onAdLoadStarted = { onAdLoadStarted(1) },
+            onAdLoadAttemptFailed = { code, e -> onAdLoadAttemptFailed(1, code, e) },
         )
     } else {
         rememberDisabledNativeAd()
@@ -549,6 +553,7 @@ fun rememberNativeAdPlacer(
             onAdLoadFailedWithCode = { code, e -> onAdLoadFailedWithCode(2, code, e) },
             onImpressionRevenuePaid = onImpressionRevenuePaid,
             onAdLoadStarted = { onAdLoadStarted(2) },
+            onAdLoadAttemptFailed = { code, e -> onAdLoadAttemptFailed(2, code, e) },
         )
     } else {
         rememberDisabledNativeAd()
@@ -565,6 +570,7 @@ fun rememberNativeAdPlacer(
             onAdLoadFailedWithCode = { code, e -> onAdLoadFailedWithCode(3, code, e) },
             onImpressionRevenuePaid = onImpressionRevenuePaid,
             onAdLoadStarted = { onAdLoadStarted(3) },
+            onAdLoadAttemptFailed = { code, e -> onAdLoadAttemptFailed(3, code, e) },
         )
     } else {
         rememberDisabledNativeAd()

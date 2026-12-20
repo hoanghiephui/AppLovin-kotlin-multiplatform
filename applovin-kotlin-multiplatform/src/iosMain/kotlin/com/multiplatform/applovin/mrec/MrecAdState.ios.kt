@@ -101,8 +101,10 @@ actual fun rememberMrecAd(
     horizontalPadding: Dp,
     isActive: Boolean,
     slotWidthPx: Int?,
+    onAdLoadAttemptFailed: (code: Int, error: String) -> Unit,
     onAdLoadStarted: () -> Unit,
 ): MrecAdState {
+    val currentAttemptFailed = rememberUpdatedState(onAdLoadAttemptFailed)
     val currentLoadStarted = rememberUpdatedState(onAdLoadStarted)
     val currentLoadFailedWithCode = rememberUpdatedState(onAdLoadFailedWithCode)
     val deliveryLog = remember { Logger.withTag("MaxMrecDelivery") }
@@ -183,6 +185,7 @@ actual fun rememberMrecAd(
                         " load_ms=${(error.requestLatency * 1000).roundToLong()} retained=$retainedCreative" +
                         " adaptive_width_pt=$adaptiveWidth max_height_pt=${if (isTablet) 90 else height}"
                 }
+                currentAttemptFailed.value(error.code.toInt(), error.message)
                 if (!loadAllowed.value) {
                     retryState.reset()
                     if (loadedAd.value == null) hasLoadStarted.value = false

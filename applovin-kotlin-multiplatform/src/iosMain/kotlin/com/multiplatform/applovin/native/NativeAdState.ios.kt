@@ -430,6 +430,7 @@ actual fun rememberNativeAd(
     adUnitId: String,
     adPlacement: String,
     isDark: Boolean,
+    onAdLoadAttemptFailed: (code: Int, error: String) -> Unit,
     onAdLoadStarted: () -> Unit,
     layout: NativeAdLayout,
     autoLoad: Boolean,
@@ -441,6 +442,7 @@ actual fun rememberNativeAd(
     onAdRetrying: (attempt: Int, delayMs: Long) -> Unit,
     onImpressionRevenuePaid: ((MaxImpressionRevenue) -> Unit)?,
 ): NativeAdState {
+    val currentAttemptFailed = rememberUpdatedState(onAdLoadAttemptFailed)
     val currentLoadStarted = rememberUpdatedState(onAdLoadStarted)
     val currentLoadFailedWithCode = rememberUpdatedState(onAdLoadFailedWithCode)
     val currentImpressionRevenue = rememberUpdatedState(onImpressionRevenuePaid)
@@ -517,6 +519,7 @@ actual fun rememberNativeAd(
                 onAdLoaded()
             },
             onAdLoadFailed = { code, error ->
+                currentAttemptFailed.value(code, error)
                 if (retryState.canRetry) {
                     // Exponential back-off: attempt 1 → 2 s, 2 → 4 s, 3 → 8 s.
                     val delayMs = retryState.incrementAndGetDelayMs()
