@@ -86,6 +86,8 @@ expect class NativeAdState {
  *   retry attempts; receives an error description string.
  * @param onAdLoadFailedWithCode Invoked together with [onAdLoadFailed] after all retries, with the MAX error code
  *   (`MaxError.code` on Android, `MAError.code` on iOS) and the same description string.
+ * @param onAdLoadStarted Invoked right before every SDK load request this state makes: the first load, a manual refresh,
+ *   a retry after a failure and a transparent reload after expiry. Lets callers count requests.
  * @param onAdClicked Invoked on the main thread when the user taps the ad.
  * @param onAdRevenuePaid Called when MAX reports impression revenue.
  * @param onImpressionRevenuePaid Receives MAX impression revenue and attribution.
@@ -95,6 +97,32 @@ expect class NativeAdState {
  */
 @Composable
 expect fun rememberNativeAd(
+    adUnitId: String,
+    adPlacement: String,
+    isDark: Boolean,
+    onAdLoadStarted: () -> Unit,
+    layout: NativeAdLayout = NativeAdLayout.Medium,
+    /**
+     * When `true` (the default) the ad load starts immediately inside [DisposableEffect].
+     * Pass `false` to defer loading until [NativeAdState.startLoad] is called. This is
+     * used by viewport-gated native ad placers so a request starts only when the ad slot
+     * is close to the visible list window.
+     */
+    autoLoad: Boolean = true,
+    onAdLoaded: () -> Unit = {},
+    onAdLoadFailed: (error: String) -> Unit = {},
+    onAdLoadFailedWithCode: (code: Int, error: String) -> Unit = { _, _ -> },
+    onAdClicked: () -> Unit = {},
+    onAdRevenuePaid: () -> Unit = {},
+    onAdRetrying: (attempt: Int, delayMs: Long) -> Unit = { _, _ -> },
+    onImpressionRevenuePaid: ((MaxImpressionRevenue) -> Unit)? = null,
+): NativeAdState
+
+/**
+ * Source- and positional-argument-compatible entry point that predates `onAdLoadStarted`. Prefer the overload that takes it.
+ */
+@Composable
+fun rememberNativeAd(
     adUnitId: String,
     adPlacement: String,
     isDark: Boolean,
@@ -113,7 +141,21 @@ expect fun rememberNativeAd(
     onAdRevenuePaid: () -> Unit = {},
     onAdRetrying: (attempt: Int, delayMs: Long) -> Unit = { _, _ -> },
     onImpressionRevenuePaid: ((MaxImpressionRevenue) -> Unit)? = null,
-): NativeAdState
+): NativeAdState = rememberNativeAd(
+        adUnitId = adUnitId,
+        adPlacement = adPlacement,
+        isDark = isDark,
+        layout = layout,
+        autoLoad = autoLoad,
+        onAdLoaded = onAdLoaded,
+        onAdLoadFailed = onAdLoadFailed,
+        onAdLoadFailedWithCode = onAdLoadFailedWithCode,
+        onAdClicked = onAdClicked,
+        onAdRevenuePaid = onAdRevenuePaid,
+        onAdRetrying = onAdRetrying,
+        onImpressionRevenuePaid = onImpressionRevenuePaid,
+        onAdLoadStarted = {},
+    )
 
 /**
  * Creates a no-op native ad state without allocating platform AppLovin objects.

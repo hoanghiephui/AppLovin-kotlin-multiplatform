@@ -61,6 +61,8 @@ expect class MrecAdState {
  *   receives an error description string.
  * @param onAdLoadFailedWithCode Invoked together with [onAdLoadFailed] when the failure is reported, with the MAX
  *   error code (`MaxError.code` on Android, `MAError.code` on iOS) and the same description string.
+ * @param onAdLoadStarted Invoked right before every SDK load request this state makes, including retries after a failure.
+ *   Lets callers count requests.
  * @param autoRefresh Whether MAX may automatically load another creative.
  * @param onImpressionRevenuePaid Receives MAX impression revenue and attribution.
  * @param slotWidthPx Measured width of the host after padding, in Compose pixels. If omitted,
@@ -80,4 +82,38 @@ expect fun rememberMrecAd(
     horizontalPadding: Dp = 0.dp,
     isActive: Boolean = true,
     slotWidthPx: Int? = null,
+    onAdLoadStarted: () -> Unit,
 ): MrecAdState
+
+/**
+ * Source- and positional-argument-compatible entry point that predates `onAdLoadStarted`. Prefer the overload that takes it.
+ */
+@Composable
+fun rememberMrecAd(
+    adUnitId: String,
+    isTablet: Boolean = false,
+    adPlacement: String,
+    autoLoad: Boolean = true,
+    onAdLoaded: () -> Unit = {},
+    onAdLoadFailed: (error: String) -> Unit = {},
+    onAdLoadFailedWithCode: (code: Int, error: String) -> Unit = { _, _ -> },
+    onImpressionRevenuePaid: ((MaxImpressionRevenue) -> Unit)? = null,
+    autoRefresh: Boolean = true,
+    horizontalPadding: Dp = 0.dp,
+    isActive: Boolean = true,
+    slotWidthPx: Int? = null,
+): MrecAdState = rememberMrecAd(
+        adUnitId = adUnitId,
+        isTablet = isTablet,
+        adPlacement = adPlacement,
+        autoLoad = autoLoad,
+        onAdLoaded = onAdLoaded,
+        onAdLoadFailed = onAdLoadFailed,
+        onAdLoadFailedWithCode = onAdLoadFailedWithCode,
+        onImpressionRevenuePaid = onImpressionRevenuePaid,
+        autoRefresh = autoRefresh,
+        horizontalPadding = horizontalPadding,
+        isActive = isActive,
+        slotWidthPx = slotWidthPx,
+        onAdLoadStarted = {},
+    )

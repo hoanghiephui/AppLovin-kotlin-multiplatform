@@ -94,7 +94,10 @@ actual fun rememberMrecAd(
     horizontalPadding: Dp,
     isActive: Boolean,
     slotWidthPx: Int?,
+    onAdLoadStarted: () -> Unit,
 ): MrecAdState {
+    val currentLoadStarted = rememberUpdatedState(onAdLoadStarted)
+    val currentLoadFailedWithCode = rememberUpdatedState(onAdLoadFailedWithCode)
     val deliveryLog = remember { Logger.withTag("MaxMrecDelivery") }
     val currentImpressionRevenue = rememberUpdatedState(onImpressionRevenuePaid)
     val loadAllowed = rememberUpdatedState(isActive)
@@ -160,6 +163,7 @@ actual fun rememberMrecAd(
                         retryState.setJob(scope.launch {
                             delay(delayMs.milliseconds)
                             if (loadAllowed.value) {
+                                currentLoadStarted.value()
                                 loadSizedAd(widthPx, heightPx)
                             } else {
                                 retryState.reset()
@@ -168,7 +172,7 @@ actual fun rememberMrecAd(
                         })
                     } else {
                         hasFailed.value = !retainedCreative
-                        onAdLoadFailedWithCode(error.code, error.message)
+                        currentLoadFailedWithCode.value(error.code, error.message)
                         onAdLoadFailed(error.message)
                     }
                 }
@@ -193,6 +197,7 @@ actual fun rememberMrecAd(
     fun requestAd() {
         scope.loadAdAfterWebViewWarmup(appContext) {
             if (loadAllowed.value) {
+                currentLoadStarted.value()
                 adView.loadSizedAd(widthPx, heightPx)
             } else {
                 hasLoadStarted.value = false
