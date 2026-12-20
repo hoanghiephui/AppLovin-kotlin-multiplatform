@@ -95,6 +95,7 @@ actual fun rememberMrecAd(
     autoLoad: Boolean,
     onAdLoaded: () -> Unit,
     onAdLoadFailed: (error: String) -> Unit,
+    onAdLoadFailedWithCode: (code: Int, error: String) -> Unit,
     onImpressionRevenuePaid: ((MaxImpressionRevenue) -> Unit)?,
     autoRefresh: Boolean,
     horizontalPadding: Dp,
@@ -199,6 +200,7 @@ actual fun rememberMrecAd(
                 } else {
                     // All retries exhausted — surface the failure to the caller.
                     hasFailed.value = !retainedCreative
+                    onAdLoadFailedWithCode(error.code.toInt(), error.message)
                     onAdLoadFailed(error.message)
                 }
             },

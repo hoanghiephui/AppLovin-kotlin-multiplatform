@@ -169,6 +169,7 @@ actual fun rememberNativeAd(
     autoLoad: Boolean,
     onAdLoaded: () -> Unit,
     onAdLoadFailed: (error: String) -> Unit,
+    onAdLoadFailedWithCode: (code: Int, error: String) -> Unit,
     onAdClicked: () -> Unit,
     onAdRevenuePaid: () -> Unit,
     onAdRetrying: (attempt: Int, delayMs: Long) -> Unit,
@@ -264,6 +265,7 @@ actual fun rememberNativeAd(
                     } else {
                         // All retries exhausted — surface the failure to the caller.
                         hasFailed.value = true
+                        onAdLoadFailedWithCode(error.code, error.message)
                         onAdLoadFailed(error.message)
                     }
                 }
