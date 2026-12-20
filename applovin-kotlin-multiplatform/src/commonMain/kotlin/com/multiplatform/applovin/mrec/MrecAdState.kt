@@ -59,6 +59,8 @@ expect class MrecAdState {
  * @param onAdLoaded Invoked on the main thread when the ad creative is ready.
  * @param onAdLoadFailed Invoked on the main thread when the ad fails to load;
  *   receives an error description string.
+ * @param onAdLoadFailedWithCode Invoked together with [onAdLoadFailed] when the failure is reported, with the MAX
+ *   error code (`MaxError.code` on Android, `MAError.code` on iOS) and the same description string.
  * @param autoRefresh Whether MAX may automatically load another creative.
  * @param onImpressionRevenuePaid Receives MAX impression revenue and attribution.
  * @param slotWidthPx Measured width of the host after padding, in Compose pixels. If omitted,
@@ -72,6 +74,7 @@ expect fun rememberMrecAd(
     autoLoad: Boolean = true,
     onAdLoaded: () -> Unit = {},
     onAdLoadFailed: (error: String) -> Unit = {},
+    onAdLoadFailedWithCode: (code: Int, error: String) -> Unit = { _, _ -> },
     onImpressionRevenuePaid: ((MaxImpressionRevenue) -> Unit)? = null,
     autoRefresh: Boolean = true,
     horizontalPadding: Dp = 0.dp,

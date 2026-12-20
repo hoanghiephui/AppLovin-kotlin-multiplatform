@@ -434,6 +434,7 @@ actual fun rememberNativeAd(
     autoLoad: Boolean,
     onAdLoaded: () -> Unit,
     onAdLoadFailed: (error: String) -> Unit,
+    onAdLoadFailedWithCode: (code: Int, error: String) -> Unit,
     onAdClicked: () -> Unit,
     onAdRevenuePaid: () -> Unit,
     onAdRetrying: (attempt: Int, delayMs: Long) -> Unit,
@@ -512,7 +513,7 @@ actual fun rememberNativeAd(
                 isAdReady.value = true
                 onAdLoaded()
             },
-            onAdLoadFailed = { error ->
+            onAdLoadFailed = { code, error ->
                 if (retryState.canRetry) {
                     // Exponential back-off: attempt 1 → 2 s, 2 → 4 s, 3 → 8 s.
                     val delayMs = retryState.incrementAndGetDelayMs()
@@ -524,6 +525,7 @@ actual fun rememberNativeAd(
                 } else {
                     // All retries exhausted — surface the failure to the caller.
                     hasFailed.value = true
+                    onAdLoadFailedWithCode(code, error)
                     onAdLoadFailed(error)
                 }
             },
@@ -582,7 +584,7 @@ actual fun rememberNativeAd(
 private class NativeAdDelegate(
     private val onRevenue: (MAAd) -> Unit,
     private val onAdLoaded: (MAAd) -> Unit,
-    private val onAdLoadFailed: (String) -> Unit,
+    private val onAdLoadFailed: (Int, String) -> Unit,
     private val onAdClicked: () -> Unit,
 ) : NSObject(), MANativeAdDelegateProtocol, MAAdRevenueDelegateProtocol {
 
@@ -604,7 +606,7 @@ private class NativeAdDelegate(
         adUnitIdentifier: String,
         withError: MAError,
     ) {
-        onAdLoadFailed(withError.message)
+        onAdLoadFailed(withError.code.toInt(), withError.message)
     }
 
     override fun didClickNativeAd(ad: MAAd) {
