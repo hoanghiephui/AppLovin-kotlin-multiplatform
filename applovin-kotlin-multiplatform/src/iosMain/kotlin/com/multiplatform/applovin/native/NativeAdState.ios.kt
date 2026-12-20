@@ -435,12 +435,14 @@ actual fun rememberNativeAd(
     onAdLoaded: () -> Unit,
     onAdLoadFailed: (error: String) -> Unit,
     onAdLoadFailedWithCode: (code: Int, error: String) -> Unit,
-    onAdLoadStarted: () -> Unit,
     onAdClicked: () -> Unit,
     onAdRevenuePaid: () -> Unit,
     onAdRetrying: (attempt: Int, delayMs: Long) -> Unit,
     onImpressionRevenuePaid: ((MaxImpressionRevenue) -> Unit)?,
+    onAdLoadStarted: () -> Unit,
 ): NativeAdState {
+    val currentLoadStarted = rememberUpdatedState(onAdLoadStarted)
+    val currentLoadFailedWithCode = rememberUpdatedState(onAdLoadFailedWithCode)
     val currentImpressionRevenue = rememberUpdatedState(onImpressionRevenuePaid)
     val currentRevenuePaid = rememberUpdatedState(onAdRevenuePaid)
     val isAdReady = remember { mutableStateOf(false) }
@@ -521,13 +523,13 @@ actual fun rememberNativeAd(
                     onAdRetrying(retryState.count, delayMs)
                     retryState.setJob(scope.launch {
                         delay(delayMs.milliseconds)
-                        onAdLoadStarted()
+                        currentLoadStarted.value()
                         loader.loadAdIntoAdView(nativeAdView)
                     })
                 } else {
                     // All retries exhausted — surface the failure to the caller.
                     hasFailed.value = true
-                    onAdLoadFailedWithCode(code, error)
+                    currentLoadFailedWithCode.value(code, error)
                     onAdLoadFailed(error)
                 }
             },
@@ -543,7 +545,7 @@ actual fun rememberNativeAd(
         loader.setNativeAdDelegate(delegate)
         loader.setRevenueDelegate(delegate)
         if (autoLoad) {
-            onAdLoadStarted()
+            currentLoadStarted.value()
             loader.loadAdIntoAdView(nativeAdView)
         }
         onDispose {
@@ -566,14 +568,14 @@ actual fun rememberNativeAd(
                 isAdReady.value = false
                 hasFailed.value = false
                 hasLoadStarted.value = true
-                onAdLoadStarted()
+                currentLoadStarted.value()
                 loader.loadAdIntoAdView(nativeAdView)
             },
             onStartLoad = {
                 // Guard: only start once; subsequent calls are no-ops.
                 if (!hasLoadStarted.value) {
                     hasLoadStarted.value = true
-                    onAdLoadStarted()
+                    currentLoadStarted.value()
                     loader.loadAdIntoAdView(nativeAdView)
                 }
             },

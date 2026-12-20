@@ -96,13 +96,15 @@ actual fun rememberMrecAd(
     onAdLoaded: () -> Unit,
     onAdLoadFailed: (error: String) -> Unit,
     onAdLoadFailedWithCode: (code: Int, error: String) -> Unit,
-    onAdLoadStarted: () -> Unit,
     onImpressionRevenuePaid: ((MaxImpressionRevenue) -> Unit)?,
     autoRefresh: Boolean,
     horizontalPadding: Dp,
     isActive: Boolean,
     slotWidthPx: Int?,
+    onAdLoadStarted: () -> Unit,
 ): MrecAdState {
+    val currentLoadStarted = rememberUpdatedState(onAdLoadStarted)
+    val currentLoadFailedWithCode = rememberUpdatedState(onAdLoadFailedWithCode)
     val deliveryLog = remember { Logger.withTag("MaxMrecDelivery") }
     val currentImpressionRevenue = rememberUpdatedState(onImpressionRevenuePaid)
     val loadAllowed = rememberUpdatedState(isActive)
@@ -192,7 +194,7 @@ actual fun rememberMrecAd(
                     retryState.setJob(scope.launch {
                         delay(delayMs.milliseconds)
                         if (loadAllowed.value) {
-                            onAdLoadStarted()
+                            currentLoadStarted.value()
                             adView.loadAd()
                         } else {
                             retryState.reset()
@@ -202,7 +204,7 @@ actual fun rememberMrecAd(
                 } else {
                     // All retries exhausted — surface the failure to the caller.
                     hasFailed.value = !retainedCreative
-                    onAdLoadFailedWithCode(error.code.toInt(), error.message)
+                    currentLoadFailedWithCode.value(error.code.toInt(), error.message)
                     onAdLoadFailed(error.message)
                 }
             },
@@ -220,7 +222,7 @@ actual fun rememberMrecAd(
         if (!loadAllowed.value || hasLoadStarted.value) return
         hasLoadStarted.value = true
         hasFailed.value = false
-        onAdLoadStarted()
+        currentLoadStarted.value()
         adView.loadAd()
     }
 
@@ -270,7 +272,7 @@ actual fun rememberMrecAd(
                     retryState.reset()
                     hasFailed.value = false
                     hasLoadStarted.value = true
-                    onAdLoadStarted()
+                    currentLoadStarted.value()
                     adView.loadAd()
                 }
             },

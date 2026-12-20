@@ -111,12 +111,51 @@ expect fun rememberNativeAd(
     onAdLoaded: () -> Unit = {},
     onAdLoadFailed: (error: String) -> Unit = {},
     onAdLoadFailedWithCode: (code: Int, error: String) -> Unit = { _, _ -> },
-    onAdLoadStarted: () -> Unit = {},
     onAdClicked: () -> Unit = {},
     onAdRevenuePaid: () -> Unit = {},
     onAdRetrying: (attempt: Int, delayMs: Long) -> Unit = { _, _ -> },
     onImpressionRevenuePaid: ((MaxImpressionRevenue) -> Unit)? = null,
+    onAdLoadStarted: () -> Unit,
 ): NativeAdState
+
+/**
+ * Source- and positional-argument-compatible entry point that predates `onAdLoadStarted`. Prefer the overload that takes it.
+ */
+@Composable
+fun rememberNativeAd(
+    adUnitId: String,
+    adPlacement: String,
+    isDark: Boolean,
+    layout: NativeAdLayout = NativeAdLayout.Medium,
+    /**
+     * When `true` (the default) the ad load starts immediately inside [DisposableEffect].
+     * Pass `false` to defer loading until [NativeAdState.startLoad] is called. This is
+     * used by viewport-gated native ad placers so a request starts only when the ad slot
+     * is close to the visible list window.
+     */
+    autoLoad: Boolean = true,
+    onAdLoaded: () -> Unit = {},
+    onAdLoadFailed: (error: String) -> Unit = {},
+    onAdLoadFailedWithCode: (code: Int, error: String) -> Unit = { _, _ -> },
+    onAdClicked: () -> Unit = {},
+    onAdRevenuePaid: () -> Unit = {},
+    onAdRetrying: (attempt: Int, delayMs: Long) -> Unit = { _, _ -> },
+    onImpressionRevenuePaid: ((MaxImpressionRevenue) -> Unit)? = null,
+): NativeAdState = rememberNativeAd(
+        adUnitId = adUnitId,
+        adPlacement = adPlacement,
+        isDark = isDark,
+        layout = layout,
+        autoLoad = autoLoad,
+        onAdLoaded = onAdLoaded,
+        onAdLoadFailed = onAdLoadFailed,
+        onAdLoadFailedWithCode = onAdLoadFailedWithCode,
+        onAdClicked = onAdClicked,
+        onAdRevenuePaid = onAdRevenuePaid,
+        onAdRetrying = onAdRetrying,
+        onImpressionRevenuePaid = onImpressionRevenuePaid,
+        onAdLoadStarted = {},
+    )
 
 /**
  * Creates a no-op native ad state without allocating platform AppLovin objects.

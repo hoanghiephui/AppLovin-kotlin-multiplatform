@@ -77,10 +77,43 @@ expect fun rememberMrecAd(
     onAdLoaded: () -> Unit = {},
     onAdLoadFailed: (error: String) -> Unit = {},
     onAdLoadFailedWithCode: (code: Int, error: String) -> Unit = { _, _ -> },
-    onAdLoadStarted: () -> Unit = {},
     onImpressionRevenuePaid: ((MaxImpressionRevenue) -> Unit)? = null,
     autoRefresh: Boolean = true,
     horizontalPadding: Dp = 0.dp,
     isActive: Boolean = true,
     slotWidthPx: Int? = null,
+    onAdLoadStarted: () -> Unit,
 ): MrecAdState
+
+/**
+ * Source- and positional-argument-compatible entry point that predates `onAdLoadStarted`. Prefer the overload that takes it.
+ */
+@Composable
+fun rememberMrecAd(
+    adUnitId: String,
+    isTablet: Boolean = false,
+    adPlacement: String,
+    autoLoad: Boolean = true,
+    onAdLoaded: () -> Unit = {},
+    onAdLoadFailed: (error: String) -> Unit = {},
+    onAdLoadFailedWithCode: (code: Int, error: String) -> Unit = { _, _ -> },
+    onImpressionRevenuePaid: ((MaxImpressionRevenue) -> Unit)? = null,
+    autoRefresh: Boolean = true,
+    horizontalPadding: Dp = 0.dp,
+    isActive: Boolean = true,
+    slotWidthPx: Int? = null,
+): MrecAdState = rememberMrecAd(
+        adUnitId = adUnitId,
+        isTablet = isTablet,
+        adPlacement = adPlacement,
+        autoLoad = autoLoad,
+        onAdLoaded = onAdLoaded,
+        onAdLoadFailed = onAdLoadFailed,
+        onAdLoadFailedWithCode = onAdLoadFailedWithCode,
+        onImpressionRevenuePaid = onImpressionRevenuePaid,
+        autoRefresh = autoRefresh,
+        horizontalPadding = horizontalPadding,
+        isActive = isActive,
+        slotWidthPx = slotWidthPx,
+        onAdLoadStarted = {},
+    )
