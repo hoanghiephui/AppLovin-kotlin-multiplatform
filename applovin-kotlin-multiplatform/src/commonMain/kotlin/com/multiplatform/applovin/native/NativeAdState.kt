@@ -100,6 +100,7 @@ expect fun rememberNativeAd(
     adUnitId: String,
     adPlacement: String,
     isDark: Boolean,
+    onAdLoadStarted: () -> Unit,
     layout: NativeAdLayout = NativeAdLayout.Medium,
     /**
      * When `true` (the default) the ad load starts immediately inside [DisposableEffect].
@@ -115,7 +116,6 @@ expect fun rememberNativeAd(
     onAdRevenuePaid: () -> Unit = {},
     onAdRetrying: (attempt: Int, delayMs: Long) -> Unit = { _, _ -> },
     onImpressionRevenuePaid: ((MaxImpressionRevenue) -> Unit)? = null,
-    onAdLoadStarted: () -> Unit,
 ): NativeAdState
 
 /**

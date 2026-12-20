@@ -430,6 +430,7 @@ actual fun rememberNativeAd(
     adUnitId: String,
     adPlacement: String,
     isDark: Boolean,
+    onAdLoadStarted: () -> Unit,
     layout: NativeAdLayout,
     autoLoad: Boolean,
     onAdLoaded: () -> Unit,
@@ -439,7 +440,6 @@ actual fun rememberNativeAd(
     onAdRevenuePaid: () -> Unit,
     onAdRetrying: (attempt: Int, delayMs: Long) -> Unit,
     onImpressionRevenuePaid: ((MaxImpressionRevenue) -> Unit)?,
-    onAdLoadStarted: () -> Unit,
 ): NativeAdState {
     val currentLoadStarted = rememberUpdatedState(onAdLoadStarted)
     val currentLoadFailedWithCode = rememberUpdatedState(onAdLoadFailedWithCode)
