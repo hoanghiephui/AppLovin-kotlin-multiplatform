@@ -103,8 +103,8 @@ expect fun rememberNativeAd(
     adUnitId: String,
     adPlacement: String,
     isDark: Boolean,
-    onAdLoadAttemptFailed: (code: Int, error: String) -> Unit = { _, _ -> },
     onAdLoadStarted: () -> Unit,
+    onAdLoadAttemptFailed: (code: Int, error: String) -> Unit = { _, _ -> },
     layout: NativeAdLayout = NativeAdLayout.Medium,
     /**
      * When `true` (the default) the ad load starts immediately inside [DisposableEffect].

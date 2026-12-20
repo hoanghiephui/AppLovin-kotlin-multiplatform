@@ -94,8 +94,8 @@ actual fun rememberMrecAd(
     horizontalPadding: Dp,
     isActive: Boolean,
     slotWidthPx: Int?,
-    onAdLoadAttemptFailed: (code: Int, error: String) -> Unit,
     onAdLoadStarted: () -> Unit,
+    onAdLoadAttemptFailed: (code: Int, error: String) -> Unit,
 ): MrecAdState {
     val currentAttemptFailed = rememberUpdatedState(onAdLoadAttemptFailed)
     val currentLoadStarted = rememberUpdatedState(onAdLoadStarted)
