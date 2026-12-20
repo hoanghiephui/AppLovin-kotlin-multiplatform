@@ -61,6 +61,9 @@ expect class MrecAdState {
  *   receives an error description string.
  * @param onAdLoadFailedWithCode Invoked together with [onAdLoadFailed] when the failure is reported, with the MAX
  *   error code (`MaxError.code` on Android, `MAError.code` on iOS) and the same description string.
+ * @param onAdLoadAttemptFailed Invoked on every failed SDK load attempt, retries and the final failure included, with the MAX
+ *   error code and description. Unlike [onAdLoadFailedWithCode], which is sent once retries are exhausted, it pairs one to one with
+ *   [onAdLoadStarted]. For MREC it also reports failures of loads MAX starts itself (auto-refresh), which have no matching [onAdLoadStarted]; a caller that counts requests should treat a failure with no pending start as one more request.
  * @param onAdLoadStarted Invoked right before every SDK load request this state makes, including retries after a failure.
  *   Lets callers count requests.
  * @param autoRefresh Whether MAX may automatically load another creative.
@@ -83,6 +86,7 @@ expect fun rememberMrecAd(
     isActive: Boolean = true,
     slotWidthPx: Int? = null,
     onAdLoadStarted: () -> Unit,
+    onAdLoadAttemptFailed: (code: Int, error: String) -> Unit = { _, _ -> },
 ): MrecAdState
 
 /**

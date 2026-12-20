@@ -481,6 +481,7 @@ internal fun nativeAdReadyLayout(
  *   the slot index and an error description.
  * @param onAdLoadFailedWithCode Invoked with a failed load's slot index, MAX error code and description, together with [onAdLoadFailed].
  * @param onImpressionRevenuePaid Receives MAX impression revenue and attribution for every slot.
+ * @param onAdLoadAttemptFailed Invoked with the slot index, MAX error code and description on every failed SDK load attempt, retries included.
  * @param onAdLoadStarted Invoked with the slot index right before every SDK load request that slot makes, retries included.
  */
 @Composable
@@ -498,6 +499,7 @@ fun rememberNativeAdPlacer(
     onAdLoadFailedWithCode: (slot: Int, code: Int, error: String) -> Unit = { _, _, _ -> },
     onImpressionRevenuePaid: ((MaxImpressionRevenue) -> Unit)? = null,
     onAdLoadStarted: (slot: Int) -> Unit,
+    onAdLoadAttemptFailed: (slot: Int, code: Int, error: String) -> Unit = { _, _, _ -> },
 ): NativeAdPlacerState {
     // Effective pool size: capped so we never allocate more slots than needed.
     val effectiveMax = minOf(maxAdCount, POOL_SIZE)
@@ -509,17 +511,33 @@ fun rememberNativeAdPlacer(
     // Slots are always prepared at screen level. Legacy callers keep autoLoad=true and use
     // the sequential chain below; migrated callers pass autoLoad=false and drive loading
     // through NativeAdPlacerState.loadAdsNearViewport().
+    // Whether slot 0's current attempt was reported as started, so its failure is forwarded even if maxAdCount drops to 0 meanwhile.
+    val slot0AttemptReported = remember { BooleanArray(1) }
     val slot0 = rememberNativeAd(
         adUnitId = adUnitId,
         adPlacement = adPlacement,
         isDark = isDark,
         layout = layout,
         autoLoad = autoLoad,
-        onAdLoaded = { if (0 < effectiveMax) onAdLoaded(0) },
+        onAdLoaded = {
+            slot0AttemptReported[0] = false
+            if (0 < effectiveMax) onAdLoaded(0)
+        },
         onAdLoadFailed = { e -> if (0 < effectiveMax) onAdLoadFailed(0, e) },
         onAdLoadFailedWithCode = { code, e -> if (0 < effectiveMax) onAdLoadFailedWithCode(0, code, e) },
         onImpressionRevenuePaid = onImpressionRevenuePaid,
-        onAdLoadStarted = { if (0 < effectiveMax) onAdLoadStarted(0) },
+        onAdLoadStarted = {
+            if (0 < effectiveMax) {
+                slot0AttemptReported[0] = true
+                onAdLoadStarted(0)
+            }
+        },
+        onAdLoadAttemptFailed = { code, e ->
+            if (slot0AttemptReported[0]) {
+                slot0AttemptReported[0] = false
+                onAdLoadAttemptFailed(0, code, e)
+            }
+        },
     )
     val slot1 = if (effectiveMax > 1) {
         rememberNativeAd(
@@ -533,6 +551,7 @@ fun rememberNativeAdPlacer(
             onAdLoadFailedWithCode = { code, e -> onAdLoadFailedWithCode(1, code, e) },
             onImpressionRevenuePaid = onImpressionRevenuePaid,
             onAdLoadStarted = { onAdLoadStarted(1) },
+            onAdLoadAttemptFailed = { code, e -> onAdLoadAttemptFailed(1, code, e) },
         )
     } else {
         rememberDisabledNativeAd()
@@ -549,6 +568,7 @@ fun rememberNativeAdPlacer(
             onAdLoadFailedWithCode = { code, e -> onAdLoadFailedWithCode(2, code, e) },
             onImpressionRevenuePaid = onImpressionRevenuePaid,
             onAdLoadStarted = { onAdLoadStarted(2) },
+            onAdLoadAttemptFailed = { code, e -> onAdLoadAttemptFailed(2, code, e) },
         )
     } else {
         rememberDisabledNativeAd()
@@ -565,6 +585,7 @@ fun rememberNativeAdPlacer(
             onAdLoadFailedWithCode = { code, e -> onAdLoadFailedWithCode(3, code, e) },
             onImpressionRevenuePaid = onImpressionRevenuePaid,
             onAdLoadStarted = { onAdLoadStarted(3) },
+            onAdLoadAttemptFailed = { code, e -> onAdLoadAttemptFailed(3, code, e) },
         )
     } else {
         rememberDisabledNativeAd()
