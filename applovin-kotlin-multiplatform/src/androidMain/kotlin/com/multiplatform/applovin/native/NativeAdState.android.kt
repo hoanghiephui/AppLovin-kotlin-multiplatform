@@ -63,10 +63,6 @@ private fun applyNativeAdColors(
     val ctaBg      = ColorStateList.valueOf("#0F7DEC".toColorInt())
     val ctaText    = Color.WHITE
 
-    if (layout == NativeAdLayout.Small) {
-        adView.setBackgroundColor(Color.TRANSPARENT)
-    }
-
     // post() defers until after AppLovin finishes populating sub-views on the main thread,
     // preventing our colors from being overwritten by the ad-binding pass.
     adView.post {
