@@ -128,6 +128,9 @@ actual fun rememberMrecAd(
     val hasFailed = remember(adUnitId, adPlacement, adFormat, widthPx, widthDp, heightPx) { mutableStateOf(false) }
     val retryState = remember(adUnitId, adPlacement, adFormat, widthPx, widthDp, heightPx) { AdRetryState() }
     val hasLoadStarted = remember(adUnitId, adPlacement, adFormat, widthPx, widthDp, heightPx) { mutableStateOf(false) }
+    // A new slot size replaces the view while this composable stays, so a load still waiting on the WebView warm-up
+    // or a retry can come back for a view that is already destroyed, which MAX answers by throwing.
+    val released = remember(adUnitId, adPlacement, adFormat, widthPx, widthDp, heightPx) { mutableStateOf(false) }
     val adView = remember(adUnitId, adPlacement, adFormat, widthPx, widthDp, heightPx) {
         val config = MaxAdViewConfiguration.builder()
             .setAdaptiveType(MaxAdViewConfiguration.AdaptiveType.INLINE)
@@ -165,6 +168,7 @@ actual fun rememberMrecAd(
                         val delayMs = retryState.incrementAndGetDelayMs()
                         retryState.setJob(scope.launch {
                             delay(delayMs.milliseconds)
+                            if (released.value) return@launch
                             if (loadAllowed.value) {
                                 currentLoadStarted.value()
                                 loadSizedAd(widthPx, heightPx)
@@ -199,7 +203,9 @@ actual fun rememberMrecAd(
 
     fun requestAd() {
         scope.loadAdAfterWebViewWarmup(appContext) {
-            if (loadAllowed.value) {
+            if (released.value) {
+                // Nothing left to load into.
+            } else if (loadAllowed.value) {
                 currentLoadStarted.value()
                 adView.loadSizedAd(widthPx, heightPx)
             } else {
@@ -228,6 +234,7 @@ actual fun rememberMrecAd(
             refreshPaused.value = true
         }
         onDispose {
+            released.value = true
             adView.setRevenueListener(null)
             adView.pauseRefresh()
             retryState.reset()
